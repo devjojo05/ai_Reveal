@@ -100,15 +100,17 @@ describe("programme créateur : avantages", () => {
     const buyer = await makeUser();
     await db.referral.create({ data: { referrerId: ambassador.id, referredUserId: buyer.id } });
     const order = await createOrder(buyer.id, { planId: plan.id, provider: "SOLANA" });
+    expect(order.total).toBe(8000n);
+    expect(order.discount).toBe(2000n);
     await fulfillOrder(order.id, { providerRef: "sig_amb" });
     const com = await db.affiliateCommission.findFirstOrThrow({ where: { orderId: order.id, program: "PLATFORM" } });
-    expect(com.amount).toBe(500n);
+    expect(com.amount).toBe(400n);
     expect(com.status).toBe("PENDING");
 
     const o = await programOverview(ambassador.id);
     expect(o.referral!.signups).toBe(1);
     expect(o.referral!.conversions).toBe(1);
-    expect(o.referral!.totals.USDC!.PENDING).toBe("500");
+    expect(o.referral!.totals.USDC!.PENDING).toBe("400");
   });
 
   it("sans programme, l'affiliation reste au taux standard", async () => {
@@ -119,6 +121,7 @@ describe("programme créateur : avantages", () => {
     const buyer = await makeUser();
     await db.referral.create({ data: { referrerId: referrer.id, referredUserId: buyer.id } });
     const order = await createOrder(buyer.id, { planId: plan.id, provider: "SOLANA" });
+    expect(order.total).toBe(10_000n);
     await fulfillOrder(order.id, { providerRef: "sig_std" });
     expect((await db.affiliateCommission.findFirstOrThrow({ where: { orderId: order.id } })).amount).toBe(200n);
   });

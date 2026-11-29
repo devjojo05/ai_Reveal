@@ -26,7 +26,7 @@ interface Overview {
     standardAffiliateBps: number;
     holdDays: number;
     founder: { slots: number; taken: number; left: number; commissionBps: number; months: number };
-    ambassador: { bps: number; months: number };
+    ambassador: { bps: number; months: number; buyerDiscountBps: number };
   };
   applications: Application[];
   referral: null | { code: string; link: string; clicks: number; signups: number; creators: number; conversions: number; totals: Record<string, Record<string, string>> };
@@ -107,7 +107,7 @@ export function Program({ nav }: { nav: Nav }) {
           title={t("Ambassadeur", "Ambassador")}
           perks={[
             t(`${pct(s.ambassador.bps)} de chaque achat des personnes que vous amenez, pendant ${s.ambassador.months} mois (au lieu de ${pct(s.standardAffiliateBps)}).`, `${pct(s.ambassador.bps)} of every purchase by people you bring, for ${s.ambassador.months} months (instead of ${pct(s.standardAffiliateBps)}).`),
-            t("Votre code personnalisé (ex. JOJO) et votre lien.", "Your own custom code (e.g. JOJO) and link."),
+            t(`Votre code personnalisé (ex. JOJO) : ${pct(s.ambassador.buyerDiscountBps)} de réduction pour ceux qui l'utilisent.`, `Your own custom code (e.g. JOJO): ${pct(s.ambassador.buyerDiscountBps)} off for those who use it.`),
             t(`Statistiques réelles, versement en crypto après ${s.holdDays} jours (délai de remboursement).`, `Real statistics, paid in crypto after ${s.holdDays} days (refund window).`),
           ]}
           application={app("AMBASSADOR")}
@@ -131,9 +131,9 @@ export function Program({ nav }: { nav: Nav }) {
         />
       )}
 
-      {data.referral && <AmbassadorPanel referral={data.referral} holdDays={s.holdDays} wallet={nav.info.user?.wallet ?? null} onChange={load} />}
+      {data.referral && <AmbassadorPanel discount={pct(s.ambassador.buyerDiscountBps)} referral={data.referral} holdDays={s.holdDays} wallet={nav.info.user?.wallet ?? null} onChange={load} />}
 
-      <RedeemCard redeem={data.redeem} onChange={load} />
+      <RedeemCard redeem={data.redeem} discount={pct(s.ambassador.buyerDiscountBps)} onChange={load} />
 
       <Card className="p-5">
         <h2 className="mb-3 text-sm font-semibold">{t("Règles du programme", "Program rules")}</h2>
@@ -330,15 +330,15 @@ function Rules() {
   );
 }
 
-function AmbassadorPanel({ referral: r, holdDays, wallet, onChange }: { referral: NonNullable<Overview["referral"]>; holdDays: number; wallet: string | null; onChange(): Promise<void> }) {
+function AmbassadorPanel({ discount, referral: r, holdDays, wallet, onChange }: { discount: string; referral: NonNullable<Overview["referral"]>; holdDays: number; wallet: string | null; onChange(): Promise<void> }) {
   const toast = useToast();
   const [code, setCode] = useState(r.code);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const currencies = Object.entries(r.totals);
   const kit = [
-    t(`Publicité. J'utilise ai_Reveal pour faire tourner des IA directement sur mon PC : pas d'abonnement cloud, mes conversations restent chez moi. Code ${r.code} : ${r.link}`, `Ad. I use ai_Reveal to run AIs right on my PC: no cloud subscription, my conversations stay with me. Code ${r.code}: ${r.link}`),
-    t(`Collaboration commerciale avec ai_Reveal.\nDes IA vérifiées qui s'installent en un clic et fonctionnent même hors ligne.\nTéléchargez l'app : ${r.link}\nNouveau compte ? Entrez le code ${r.code} dans l'onglet « Programme créateur ».`, `Paid partnership with ai_Reveal.\nVerified AIs that install in one click and even work offline.\nGet the app: ${r.link}\nNew account? Enter code ${r.code} in the "Creator program" tab.`),
+    t(`Publicité. J'utilise ai_Reveal pour faire tourner des IA directement sur mon PC : pas d'abonnement cloud, mes conversations restent chez moi. Code ${r.code} (${discount} de réduction) : ${r.link}`, `Ad. I use ai_Reveal to run AIs right on my PC: no cloud subscription, my conversations stay with me. Code ${r.code} (${discount} off): ${r.link}`),
+    t(`Collaboration commerciale avec ai_Reveal.\nDes IA vérifiées qui s'installent en un clic et fonctionnent même hors ligne.\nTéléchargez l'app : ${r.link}\nNouveau compte ? Entrez le code ${r.code} dans l'onglet « Programme créateur » : ${discount} de réduction sur vos achats.`, `Paid partnership with ai_Reveal.\nVerified AIs that install in one click and even work offline.\nGet the app: ${r.link}\nNew account? Enter code ${r.code} in the "Creator program" tab: ${discount} off your purchases.`),
     t(`Publicité. Vous créez des IA ? ai_Reveal vous permet de les publier et de les vendre, vérifiées et signées automatiquement. ${r.link}`, `Ad. Do you build AIs? ai_Reveal lets you publish and sell them, verified and signed automatically. ${r.link}`),
   ];
   const doCopy = async (text: string) => {
@@ -436,7 +436,7 @@ function AmbassadorPanel({ referral: r, holdDays, wallet, onChange }: { referral
   );
 }
 
-function RedeemCard({ redeem, onChange }: { redeem: Overview["redeem"]; onChange(): Promise<void> }) {
+function RedeemCard({ redeem, discount, onChange }: { redeem: Overview["redeem"]; discount: string; onChange(): Promise<void> }) {
   const toast = useToast();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -444,7 +444,7 @@ function RedeemCard({ redeem, onChange }: { redeem: Overview["redeem"]; onChange
   if (redeem.alreadyReferred) {
     return (
       <Card className="flex items-center gap-2 p-4 text-sm">
-        <Gift className="size-4" aria-hidden /> {t("Code de parrainage enregistré sur votre compte.", "Referral code registered on your account.")}
+        <Gift className="size-4" aria-hidden /> {t(`Code enregistré : ${discount} de réduction sur vos achats tant que le créateur est ambassadeur.`, `Code saved: ${discount} off your purchases while the creator is an ambassador.`)}
       </Card>
     );
   }
@@ -452,7 +452,7 @@ function RedeemCard({ redeem, onChange }: { redeem: Overview["redeem"]; onChange
   return (
     <Card className="p-5">
       <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Gift className="size-4" aria-hidden /> {t("Vous avez un code ?", "Got a code?")}</h2>
-      <p className="mb-3 text-xs text-muted-foreground">{t(`Quelqu'un vous a fait découvrir ai_Reveal ? Entrez son code dans les ${redeem.days} jours après votre inscription, avant votre premier achat. Cela ne change rien à vos prix.`, `Someone introduced you to ai_Reveal? Enter their code within ${redeem.days} days of signing up, before your first purchase. It does not change your prices.`)}</p>
+      <p className="mb-3 text-xs text-muted-foreground">{t(`Quelqu'un vous a fait découvrir ai_Reveal ? Entrez son code dans les ${redeem.days} jours après votre inscription, avant votre premier achat : ${discount} de réduction sur vos achats.`, `Someone introduced you to ai_Reveal? Enter their code within ${redeem.days} days of signing up, before your first purchase: ${discount} off your purchases.`)}</p>
       <div className="flex gap-2">
         <Input value={code} maxLength={16} placeholder="JOJO" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} className="w-56 font-mono" />
         <Button

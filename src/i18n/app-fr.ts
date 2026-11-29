@@ -641,6 +641,7 @@ export const appFr = {
       founderMonths: "Durée de l'avantage fondateur (mois)",
       ambassadorBps: "Part des ambassadeurs (bps, prise sur la commission)",
       ambassadorMonths: "Durée de l'avantage ambassadeur (mois)",
+      buyerDiscount: "Réduction pour les acheteurs venus avec un code (bps, 2000 = 20 %)",
       statuses: { PENDING: "En attente", ACCEPTED: "Acceptées", REJECTED: "Refusées", WITHDRAWN: "Retirées" },
       tracks: { CREATOR: "Créateur fondateur", AMBASSADOR: "Ambassadeur" },
       candidate: "Candidat",

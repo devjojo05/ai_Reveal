@@ -646,6 +646,7 @@ export const appEn: AppDict = {
       founderMonths: "Founder benefit duration (months)",
       ambassadorBps: "Ambassador share (bps, taken from the commission)",
       ambassadorMonths: "Ambassador benefit duration (months)",
+      buyerDiscount: "Discount for buyers who came with a code (bps, 2000 = 20%)",
       statuses: { PENDING: "Pending", ACCEPTED: "Accepted", REJECTED: "Rejected", WITHDRAWN: "Withdrawn" },
       tracks: { CREATOR: "Founding creator", AMBASSADOR: "Ambassador" },
       candidate: "Applicant",

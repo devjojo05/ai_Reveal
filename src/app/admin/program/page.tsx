@@ -33,6 +33,7 @@ export default async function AdminProgram({ searchParams }: { searchParams: Pro
     ["program.founder_months", P.founderMonths],
     ["program.ambassador_bps", P.ambassadorBps],
     ["program.ambassador_months", P.ambassadorMonths],
+    ["program.referral_discount_bps", P.buyerDiscount],
   ] as const;
 
   return (

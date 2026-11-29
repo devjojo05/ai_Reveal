@@ -4,7 +4,7 @@ import { audit } from "../audit";
 import { getSetting } from "../settings";
 import { emitEvent } from "../developers/events";
 import { computeSplit, isCurrency } from "@/lib/money";
-import { commissionFor, platformAffiliateBpsFor } from "../program/program";
+import { commissionFor, platformAffiliateBpsFor, referralDiscountBpsFor } from "../program/program";
 import { addDays, addInterval, isCrypto, priceOrder, PricingError } from "@/lib/pricing";
 import { accounts, post, type Tx } from "./ledger";
 import { issueInvoice } from "./invoices";
@@ -113,6 +113,12 @@ export async function createOrder(buyerId: string, input: CreateOrderInput): Pro
     buyer.referredBy && buyer.referredBy.referrerId !== buyerId && buyer.referredBy.referrerId !== plan.product.creator.userId
       ? buyer.referredBy.referrerId
       : null;
+
+  const refBps = referrerId && price.total > 0n ? await referralDiscountBpsFor(referrerId) : 0;
+  if (refBps > 0) {
+    const extra = (price.total * BigInt(refBps)) / 10_000n;
+    price = { ...price, discount: price.discount + extra, total: price.total - extra };
+  }
 
   const order = await db.order.create({
     data: {

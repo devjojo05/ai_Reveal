@@ -52,6 +52,7 @@ export async function programSettings() {
     getSetting("affiliate.platform_bps"),
     getSetting("affiliate.hold_days"),
   ]);
+  const referralDiscountBps = await getSetting("program.referral_discount_bps");
   const founderTaken = await db.programApplication.count({ where: { track: "CREATOR", status: "ACCEPTED" } });
   return {
     enabled,
@@ -59,7 +60,7 @@ export async function programSettings() {
     standardAffiliateBps: affiliateBps,
     holdDays,
     founder: { slots: founderSlots, taken: founderTaken, left: Math.max(0, founderSlots - founderTaken), commissionBps: Math.min(founderBps, standardBps), months: founderMonths },
-    ambassador: { bps: Math.min(ambassadorBps, standardBps), months: ambassadorMonths },
+    ambassador: { bps: Math.min(ambassadorBps, standardBps), months: ambassadorMonths, buyerDiscountBps: referralDiscountBps },
   };
 }
 
@@ -167,6 +168,11 @@ export async function commissionFor(creatorUserId: string): Promise<number> {
   const standard = await getSetting("commission.standard_bps");
   if (!(await activeFounder(creatorUserId))) return standard;
   return Math.min(standard, await getSetting("program.founder_commission_bps"));
+}
+
+export async function referralDiscountBpsFor(referrerId: string, at = new Date()): Promise<number> {
+  if (!(await activeAmbassador(referrerId, at))) return 0;
+  return getSetting("program.referral_discount_bps");
 }
 
 export async function platformAffiliateBpsFor(referrerId: string, orderCommissionBps: number, at = new Date()): Promise<number> {

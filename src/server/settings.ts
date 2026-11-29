@@ -40,6 +40,10 @@ export const SETTINGS = {
     schema: z.number().int().min(0).max(5000),
     default: 500,
   },
+  "program.referral_discount_bps": {
+    schema: z.number().int().min(0).max(9000),
+    default: 2000,
+  },
   "program.ambassador_months": {
     schema: z.number().int().min(1).max(60),
     default: 12,
