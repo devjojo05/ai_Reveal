@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Boxes, FileDown, Library as LibraryIcon, LogOut, Moon, Search, Settings as SettingsIcon, Store, Sun, Upload } from "lucide-react";
-import type { AppInfo, DroppedFile, LibraryItem, PersonalModelInfo } from "../shared/ipc";
+import { BookOpen, Boxes, FileDown, Library as LibraryIcon, LogOut, Megaphone, Moon, Plus, Search, Settings as SettingsIcon, Store, Sun, Upload } from "lucide-react";
+import type { AppInfo, DroppedFile, LibraryItem, PersonalModelInfo, Source } from "../shared/ipc";
 import { call, errorText } from "./lib";
 import { lang, setLang, t, type Lang } from "./i18n";
 import { ToastProvider, useToast } from "./toast";
@@ -12,6 +12,9 @@ import { Run, RunPersonal } from "./pages/Run";
 import { Publish } from "./pages/Publish";
 import { Settings } from "./pages/Settings";
 import { Guide } from "./pages/Guide";
+import { Program } from "./pages/Program";
+import { Add } from "./pages/Add";
+import { Creator } from "./pages/Creator";
 import { UpdateBanner, useUpdate } from "./Update";
 
 export type Route =
@@ -20,8 +23,11 @@ export type Route =
   | { name: "library" }
   | { name: "run"; packageId: string; title: string }
   | { name: "personal"; id: string; title: string }
-  | { name: "publish" }
+  | { name: "publish"; source?: Source }
+  | { name: "add"; paths?: string[] }
+  | { name: "creator" }
   | { name: "guide"; section?: string }
+  | { name: "program" }
   | { name: "settings" };
 
 export interface Nav {
@@ -85,9 +91,9 @@ function Shell() {
         e.preventDefault();
         setPalette((v) => !v);
       } else if (e.key === "Escape") setPalette(false);
-      else if ((e.ctrlKey || e.metaKey) && /^[1-5]$/.test(e.key)) {
+      else if ((e.ctrlKey || e.metaKey) && /^[1-7]$/.test(e.key)) {
         e.preventDefault();
-        const order = ["library", "catalog", "publish", "guide", "settings"] as const;
+        const order = ["library", "catalog", "add", "publish", "program", "guide", "settings"] as const;
         setRoute({ name: order[Number(e.key) - 1]! } as Route);
       }
     };
@@ -117,20 +123,12 @@ function Shell() {
       const files = [...(e.dataTransfer?.files ?? [])];
       if (!files.length) return;
       const dropped = await window.aimarket.dropped(files);
+      if (!dropped.length) return;
       if (routeRef.current.name === "publish") {
         window.dispatchEvent(new CustomEvent<DroppedFile[]>(DROP_EVENT, { detail: dropped }));
         return;
       }
-      const models = dropped.filter((d) => d.kind === "gguf");
-      if (!models.length) return toast(dropped.some((d) => d.kind === "project") ? t("Projet détecté : ouvrez l'onglet Publier pour le publier.", "Project detected: open the Publish tab to publish it.") : t("Déposez un fichier .gguf pour l'ajouter à vos modèles.", "Drop a .gguf file to add it to your models."), "warning");
-      try {
-        const added = await call<PersonalModelInfo[]>("personal:addDropped", { paths: models.map((m) => m.path) });
-        toast(t(`${added.length} modèle(s) ajouté(s) à « Mes modèles ».`, `${added.length} model(s) added to "My models".`), "success");
-        window.dispatchEvent(new Event("aimarket-personal"));
-        setRoute({ name: "library" });
-      } catch (err) {
-        toast(errorText(err), "warning");
-      }
+      setRoute({ name: "add", paths: dropped.map((d) => d.path).slice(0, 8) });
     };
     window.addEventListener("dragover", over);
     window.addEventListener("dragenter", enter);
@@ -170,13 +168,15 @@ function Shell() {
 
   const nav: Nav = { go: setRoute, info, refresh, update: update.info, checkUpdate: update.check };
   const items = [
-    { key: "library", label: t("Bibliothèque", "Library"), icon: LibraryIcon },
-    { key: "catalog", label: t("Catalogue", "Catalog"), icon: Store },
-    { key: "publish", label: t("Publier", "Publish"), icon: Upload },
-    { key: "guide", label: t("Guide", "Guide"), icon: BookOpen },
-    { key: "settings", label: t("Réglages", "Settings"), icon: SettingsIcon },
+    { key: "library", label: t("Bibliothèque", "Library"), icon: LibraryIcon, shortcut: 1 },
+    { key: "catalog", label: t("Catalogue", "Catalog"), icon: Store, shortcut: 2 },
+    { key: "add", label: t("Ajouter", "Add"), icon: Plus, shortcut: 3 },
+    { key: "publish", label: t("Publier", "Publish"), icon: Upload, shortcut: 4 },
+    { key: "program", label: t("Programme créateur", "Creator program"), icon: Megaphone, shortcut: 5 },
+    { key: "guide", label: t("Guide", "Guide"), icon: BookOpen, shortcut: 6 },
+    { key: "settings", label: t("Réglages", "Settings"), icon: SettingsIcon, shortcut: 7 },
   ] as const;
-  const active = route.name === "product" ? "catalog" : route.name === "run" || route.name === "personal" ? "library" : route.name;
+  const active = route.name === "product" ? "catalog" : route.name === "run" || route.name === "personal" ? "library" : route.name === "creator" ? "program" : route.name;
   const fullHeight = route.name === "run" || route.name === "personal";
 
   return (
@@ -190,12 +190,12 @@ function Shell() {
           <Search className="size-3.5" aria-hidden /> {t("Rechercher", "Search")} <kbd className="ml-auto font-mono">Ctrl K</kbd>
         </button>
         <nav className="flex flex-1 flex-col gap-1 p-3">
-          {items.map(({ key, label, icon: Icon }, i) => (
+          {items.map(({ key, label, icon: Icon, shortcut }) => (
             <button
               key={key}
               onClick={() => setRoute({ name: key } as Route)}
               className={`group flex h-10 items-center gap-3 px-3 text-left text-sm transition ${active === key ? "bg-foreground text-background" : "hover:translate-x-0.5 hover:bg-muted"}`}
-              title={`Ctrl+${i + 1}`}
+              title={`Ctrl+${shortcut}`}
             >
               <Icon className="size-4" aria-hidden /> {label}
             </button>
@@ -234,9 +234,12 @@ function Shell() {
           {route.name === "library" && <Library nav={nav} />}
           {route.name === "run" && <Run nav={nav} packageId={route.packageId} title={route.title} />}
           {route.name === "personal" && <RunPersonal nav={nav} id={route.id} title={route.title} />}
-          {route.name === "publish" && <Publish nav={nav} />}
+          {route.name === "publish" && <Publish nav={nav} source={route.source} />}
+          {route.name === "add" && <Add nav={nav} paths={route.paths} />}
+          {route.name === "creator" && <Creator nav={nav} />}
           {route.name === "guide" && <Guide nav={nav} section={route.section} />}
           {route.name === "settings" && <Settings nav={nav} />}
+          {route.name === "program" && <Program nav={nav} />}
         </div>
         </div>
       </main>
@@ -245,7 +248,7 @@ function Shell() {
           <div className="flex flex-col items-center gap-3 border-2 border-dashed border-foreground bg-background px-16 py-12 text-center">
             <FileDown className="size-10" aria-hidden />
             <p className="text-lg font-semibold">{t("Déposez votre modèle ici", "Drop your model here")}</p>
-            <p className="text-sm text-muted-foreground">{route.name === "publish" ? t("Fichiers .gguf (variantes) ou dossier de projet à publier", ".gguf files (variants) or a project folder to publish") : t("Fichier .gguf : ajouté à « Mes modèles », utilisable tout de suite", ".gguf file: added to \"My models\", ready to use")}</p>
+            <p className="text-sm text-muted-foreground">{t("Fichier, dossier ou archive .zip : l'app regarde ce que c'est.", "File, folder or .zip archive: the app works out what it is.")}</p>
           </div>
         </div>
       )}
@@ -268,7 +271,7 @@ function Palette({ nav, close }: { nav: Nav; close: () => void }) {
   const actions: { label: string; hint: string; run: () => void }[] = [
     ...lib.filter((i) => i.install.state === "installed" && i.packageId && match(i.name)).map((i) => ({ label: `${t("Lancer", "Open")} ${i.name}`, hint: t("Bibliothèque", "Library"), run: () => nav.go({ name: "run", packageId: i.packageId!, title: i.name }) })),
     ...mine.filter((m) => match(m.name)).map((m) => ({ label: `${t("Lancer", "Open")} ${m.name}`, hint: t("Mes modèles", "My models"), run: () => nav.go({ name: "personal", id: m.id, title: m.name }) })),
-    ...([[t("Bibliothèque", "Library"), "library"], [t("Catalogue", "Catalog"), "catalog"], [t("Publier une IA", "Publish an AI"), "publish"], [t("Guide : ajouter une IA", "Guide: add an AI"), "guide"], [t("Réglages", "Settings"), "settings"]] as const).filter(([l]) => match(l)).map(([l, r]) => ({ label: l, hint: t("Aller à", "Go to"), run: () => nav.go({ name: r } as Route) })),
+    ...([[t("Bibliothèque", "Library"), "library"], [t("Catalogue", "Catalog"), "catalog"], [t("Ajouter un modèle", "Add a model"), "add"], [t("Publier", "Publish"), "publish"], [t("Devenir créateur", "Become a creator"), "creator"], [t("Programme créateur", "Creator program"), "program"], [t("Guide", "Guide"), "guide"], [t("Réglages", "Settings"), "settings"]] as const).filter(([l]) => match(l)).map(([l, r]) => ({ label: l, hint: t("Aller à", "Go to"), run: () => nav.go({ name: r } as Route) })),
     ...(q ? [{ label: t(`Chercher « ${q} » au catalogue`, `Search "${q}" in the catalog`), hint: t("Catalogue", "Catalog"), run: () => nav.go({ name: "catalog", q }) }] : []),
   ].slice(0, 9);
   const choose = (i: number) => {
@@ -296,7 +299,7 @@ function Palette({ nav, close }: { nav: Nav; close: () => void }) {
                 setSel((s) => Math.max(s - 1, 0));
               } else if (e.key === "Enter") choose(sel);
             }}
-            placeholder={t("Une IA, une page, une recherche…", "An AI, a page, a search…")}
+            placeholder={t("Un modèle, une page, une recherche…", "A model, a page, a search…")}
             className="h-12 flex-1 bg-transparent text-sm outline-none"
           />
           <kbd className="font-mono text-xs text-muted-foreground">{t("Échap", "Esc")}</kbd>

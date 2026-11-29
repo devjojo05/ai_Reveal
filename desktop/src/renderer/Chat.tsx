@@ -161,7 +161,7 @@ export function Chat({ session, emptyText }: { session: ChatSession; emptyText?:
           ))}
           {canPrompt && (
             <label className="col-span-full flex flex-col gap-1">
-              <span className="font-medium">{t("Instructions (prompt système) — appliquées à la prochaine conversation", "Instructions (system prompt) — applied to the next conversation")}</span>
+              <span className="font-medium">{t("Instructions (prompt système), appliquées à la prochaine conversation", "Instructions (system prompt), applied to the next conversation")}</span>
               <Textarea className="min-h-16 text-xs" value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} />
               <span><Button size="sm" variant="outline" onClick={() => void reset()}>{t("Appliquer et recommencer", "Apply and restart")}</Button></span>
             </label>

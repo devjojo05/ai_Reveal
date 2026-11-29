@@ -22,6 +22,8 @@ import { loadManifest } from "../../../cli/src/manifest";
 import { deploy } from "../../../cli/src/deploy";
 import { closeAllWeb, closeWeb, openWeb, runWeb } from "./engine-web";
 import { publish } from "./publish";
+import { detectPaths, hfFiles, hfResolveUrl, wipeImports } from "./sources";
+import type { Source } from "../shared/ipc";
 import { assertSecureUrl, hardenProcess, hardenSessions, isOpenableUrl, rendererCsp } from "./hardening";
 
 declare const __APP_VERSION__: string;
@@ -260,6 +262,50 @@ async function closeAllSessions() {
 const pickedFiles = new Set<string>();
 const allowedModel = (abs: string) => pickedFiles.has(abs) || listPersonal().some((m) => path.resolve(m.path) === abs);
 const pickedFolders = new Set<string>();
+const droppedPaths = new Set<string>();
+const testAdd = !app.isPackaged && process.env.AIMARKET_TEST_ADD ? process.env.AIMARKET_TEST_ADD.split(";").filter(Boolean) : null;
+const register = (s: Source) => {
+  if (s.kind === "gguf") {
+    for (const f of s.files) pickedFiles.add(path.resolve(f.path));
+    if (s.folder) pickedFolders.add(path.resolve(s.folder));
+  } else if (s.kind === "project" || s.kind === "web") pickedFolders.add(path.resolve(s.folder));
+  return s;
+};
+
+handle("add:pick", z.object({ folder: z.boolean() }), async ({ folder }) => {
+  let picked: string[];
+  if (testAdd) picked = testAdd.shift()?.split("|") ?? [];
+  else {
+    const r = folder
+      ? await dialog.showOpenDialog(win!, { title: store.tr("Choisir un dossier", "Choose a folder"), properties: ["openDirectory"] })
+      : await dialog.showOpenDialog(win!, {
+          title: store.tr("Choisir un fichier", "Choose a file"),
+          properties: ["openFile", "multiSelections"],
+          filters: [
+            { name: store.tr("Modèles, archives et projets", "Models, archives and projects"), extensions: ["gguf", "zip", "json", "js", "mjs", "safetensors", "bin", "pt", "pth", "onnx"] },
+            { name: store.tr("Tous les fichiers", "All files"), extensions: ["*"] },
+          ],
+        });
+    if (r.canceled) return null;
+    picked = r.filePaths;
+  }
+  if (!picked.length) return null;
+  return register(await detectPaths(picked.slice(0, 8).map((p) => path.resolve(p))));
+});
+handle("add:detect", z.object({ paths: z.array(z.string().max(1000)).min(1).max(8) }), async ({ paths }) => {
+  const abs = paths.map((p) => path.resolve(p));
+  if (abs.some((p) => !droppedPaths.has(p))) throw new Error("path_not_picked");
+  return register(await detectPaths(abs));
+});
+handle("add:hfList", z.object({ url: z.string().max(2000) }), async ({ url }) => hfFiles(url));
+handle(
+  "add:hfDownload",
+  z.object({ repo: z.string().regex(/^[\w.-]{1,96}\/[\w.-]{1,96}$/), revision: z.string().regex(/^[\w.-]{1,96}$/), file: z.string().max(500).regex(/\.gguf$/i), sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable() }),
+  async ({ repo, revision, file, sha256 }) => {
+    if (file.split("/").some((p) => p === ".." || p === "")) throw new Error("hf_url_invalid");
+    return downloadPersonal(hfResolveUrl(repo, revision, file), sha256 ?? undefined, (p) => send("personal:progress", p));
+  },
+);
 
 handle("studio:products", none, async () => api().get("/api/v1/studio/products"));
 handle("studio:pickFile", none, async () => {
@@ -367,6 +413,7 @@ handle("app:wipe", z.object({ confirm: z.literal(true) }), async () => {
   await api().post("/api/v1/me/api-key/revoke").catch(() => null);
   for (const id of Object.keys(store.packages())) await rm(path.join(store.modelsDir(), id), { recursive: true, force: true });
   await wipePersonal();
+  await wipeImports();
   await rm(path.join(app.getPath("userData"), "aimarket.json"), { force: true });
   app.relaunch();
   app.exit(0);
@@ -417,6 +464,24 @@ handle("studio:publishProject", z.object({ folder: z.string().max(1000), submit:
   });
 });
 
+const track = z.enum(["CREATOR", "AMBASSADOR"]);
+const referralCode = z.object({ code: z.string().trim().max(32) });
+handle("program:get", none, async () => api().get("/api/v1/program"));
+handle(
+  "program:apply",
+  z.object({
+    track,
+    links: z.array(z.string().trim().max(300)).max(3),
+    audience: z.number().int().min(0).max(1_000_000_000).nullable(),
+    languages: z.array(z.string().max(10)).max(8),
+    message: z.string().max(1500),
+    acceptTerms: z.boolean(),
+  }),
+  async (p) => api().post("/api/v1/program/apply", p),
+);
+handle("program:withdraw", z.object({ track }), async (p) => api().post("/api/v1/program/withdraw", p));
+handle("program:code", referralCode, async (p) => api().post("/api/v1/program/code", p));
+handle("program:redeem", referralCode, async (p) => api().post("/api/v1/program/redeem", p));
 handle("devices:list", none, async () => api().get("/api/v1/devices"));
 handle("devices:revoke", z.object({ id: z.string().max(40) }), async ({ id }) => api().request("DELETE", `/api/v1/devices/${id}`));
 
@@ -448,6 +513,7 @@ ipcMain.handle("dropped", async (event, paths: unknown) => {
     const abs = path.resolve(raw);
     const info = await stat(abs).catch(() => null);
     if (!info) continue;
+    droppedPaths.add(abs);
     if (info.isDirectory()) {
       const entries = await readdir(abs).catch(() => [] as string[]);
       const project = entries.includes("aimarket.json");

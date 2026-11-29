@@ -8,8 +8,9 @@ export const GET = route<{ params: Promise<{ slug: string }> }>(async (_req, ctx
   const page = await getProductPage(slug, user?.id);
   if (!page) return apiError("not_found", 404);
   const { creator, activeVersion, ...product } = page.product;
-  const { payoutWallet, userId, ...publicCreator } = creator;
+  const { payoutWallet, userId, user: creatorUser, ...rest } = creator;
   void payoutWallet; void userId;
+  const publicCreator = { ...rest, founder: creatorUser._count.programApplications > 0 };
   const pkg = activeVersion?.package?.status === "APPROVED" ? activeVersion.package : null;
   const cfg = (pkg?.config ?? {}) as Record<string, unknown>;
   const meta = (pkg?.metadata ?? {}) as { model?: Record<string, unknown>; variants?: { label: string; sizeBytes: string; quantization: string | null; minRamGb: number | null; minVramGb: number | null }[]; totalSize?: string };

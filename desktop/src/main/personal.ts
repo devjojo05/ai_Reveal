@@ -133,7 +133,8 @@ export const cancelPersonal = (id: string) => downloads.get(id)?.abort();
 export async function removePersonal(id: string) {
   const m = listPersonal().find((x) => x.id === id);
   if (!m) return;
-  if (m.source === "url" && path.resolve(m.path).startsWith(personalDir() + path.sep)) await rm(m.path, { force: true });
+  const abs = path.resolve(m.path);
+  if ((m.source === "url" && abs.startsWith(personalDir() + path.sep)) || abs.startsWith(path.join(store.modelsDir(), "imports") + path.sep)) await rm(m.path, { force: true });
   save(listPersonal().filter((x) => x.id !== id));
 }
 

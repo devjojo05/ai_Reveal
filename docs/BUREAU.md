@@ -27,15 +27,28 @@ ai_Reveal s'utilise désormais depuis une application pour Windows. On y choisit
    - un e-mail de rappel part 3 jours avant, si une adresse vérifiée est renseignée ;
    - après l'échéance, l'IA reste 60 jours dans la Bibliothèque pour être renouvelée, mais ne se lance plus.
 
-**Vos propres modèles** (Bibliothèque → « Mes modèles ») : ajoutez un fichier `.gguf` du PC, **glissez-le n'importe où dans la fenêtre**, ou collez un lien Hugging Face (l'app le télécharge et vérifie que c'est un GGUF). Ils servent en privé, sans publication ni vérification par la plateforme (l'app l'indique), avec tous les réglages ouverts. Un modèle personnel peut ensuite être publié depuis l'onglet Publier.
+**Ajouter un modèle** (onglet Ajouter, ou glisser-déposer n'importe où dans la fenêtre) : l'app reconnaît ce qu'on lui donne et propose la suite (« Utiliser sur ce PC » ou « Publier »), sans ligne de commande.
+- Reconnus : un fichier `.gguf` ; plusieurs `.gguf` ou un dossier qui en contient (tailles du même modèle, la bonne est proposée selon la mémoire du PC) ; une archive `.zip` (vérifiée avant extraction : chemins hors du dossier refusés, 64 Go au plus, extraite dans `imports/` du dossier des modèles) ; un projet `aimarket.json` ; un dossier de code JavaScript / WebAssembly (`index.js`, `main.js` ou le `main` de `package.json`).
+- Expliqués avec une solution : fichiers d'origine `.safetensors` / `.bin` (bouton « Chercher la version GGUF » sur Hugging Face), `.onnx` seul, modèle découpé en morceaux, fichier `mmproj`, faux `.gguf`.
+- **Lien Hugging Face** : l'adresse de la page du modèle suffit. L'app liste les fichiers GGUF du dépôt, met en tête celui qui convient au PC et vérifie l'empreinte SHA-256 fournie par Hugging Face. Modèles à accès restreint : message clair.
+- « Mes modèles » (Bibliothèque) garde les modèles utilisés en privé ; rien n'est publié ni envoyé.
 
-**Confort** : recherche rapide `Ctrl+K` (lancer une IA, aller à une page, chercher au catalogue), onglets `Ctrl+1` à `Ctrl+5`, IA récemment lancées en tête de la Bibliothèque, notifications de fin d'installation et de publication, copie d'une réponse ou de toute la conversation (Markdown), thème clair ou sombre.
+**Devenir créateur** : page en 5 étapes, sans commande (lien depuis Publier, Ajouter, la Bibliothèque et le Programme), avec les taux réels de la plateforme.
+
+**Confort** : recherche rapide `Ctrl+K` (lancer une IA, aller à une page, chercher au catalogue), onglets `Ctrl+1` à `Ctrl+7` (ordre du menu), IA récemment lancées en tête de la Bibliothèque, notifications de fin d'installation et de publication, copie d'une réponse ou de toute la conversation (Markdown), thème clair ou sombre.
 
 **Mises à jour** : au démarrage puis toutes les 6 heures, l'app lit l'annonce publiée par le serveur (`/download/aimarket-desktop.json`). Si une version plus récente existe, un bandeau la propose : nouveautés, taille, « Mettre à jour » ou « Plus tard » (le bandeau revient à la version suivante ; recherche manuelle dans Réglages). L'annonce est **signée par la clé de la plateforme** (même clé que les paquets) : une annonce non signée ou modifiée n'est jamais installée. L'installateur est téléchargé, sa taille et son empreinte SHA-256 vérifiées, puis il est lancé et l'app se ferme.
 
 **Langue** : français ou anglais (choisie selon Windows, modifiable sur l'écran de connexion et dans Réglages). Les messages techniques de la vérification envoyés par le serveur restent en français.
 
 **Sécurité de ce PC** (Réglages) : ce qui est protégé, en clair (paquets signés, clés protégées par Windows, appareil enregistré, app verrouillée) ; bouton **« Effacer toutes les données de cet appareil »** (PC perdu, prêté ou revendu : clé du compte révoquée, appareil retiré, IA et modèles téléchargés supprimés, app redémarrée ; confirmation en tapant EFFACER). Un modèle ajouté par lien peut être vérifié par son empreinte SHA-256 (celle affichée par Hugging Face) : un fichier différent est refusé ; l'empreinte des modèles téléchargés est affichée. Les suppressions (IA, appareil, modèle) demandent confirmation.
+
+**Programme créateur** (onglet du même nom, et bandeau de lancement dans la Bibliothèque, masquable) : deux volets, sur candidature examinée par l'administration (`/admin/program`).
+- **Créateur fondateur** : commission réduite sur ses ventes (5 % au lieu de 10 % par défaut) pendant 12 mois, badge « Créateur fondateur » sur ses IA (app et site), places limitées (100 par défaut, compteur réel ; deux validations simultanées ne dépassent jamais la limite).
+- **Ambassadeur** (influenceurs) : part majorée sur les achats des personnes amenées (5 % au lieu de 2 %, prise sur la commission de la plateforme) pendant 12 mois ; code personnalisé (4 à 16 lettres ou chiffres) et lien `/r/CODE` ; statistiques réelles (clics, inscriptions, créateurs amenés, achats, commissions en attente, disponibles, versées) ; textes prêts à publier avec la mention « Publicité » ou « Collaboration commerciale ». Les commissions se libèrent après le délai de remboursement et sont versées par l'administration (page Affiliation, qui affiche le wallet).
+- **Code de parrainage** : un nouveau compte peut saisir le code d'un ambassadeur dans les 14 jours après l'inscription, avant son premier achat (sans effet sur ses prix ; son propre code est refusé).
+- Règles affichées et acceptées à la candidature : mention publicitaire obligatoire, aucune promesse de gain ni présentation comme un produit crypto, pas de spam ni d'achat avec son propre code. Refus motivé visible dans l'app, nouvelle candidature après 30 jours ; e-mail de décision si l'adresse est vérifiée.
+- Tous les taux, durées et places se règlent dans `/admin/program` (`program.*`), ainsi que l'ouverture des candidatures.
 
 **Guide** : l'onglet Guide explique pas à pas comment trouver un modèle (avec ce que votre carte graphique peut faire tourner), l'essayer, le publier, comprendre la vérification automatique et corriger un refus, en ligne de commande comme dans l'app.
 

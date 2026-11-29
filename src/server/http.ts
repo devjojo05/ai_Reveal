@@ -15,6 +15,7 @@ import { rateLimit } from "./rate-limit";
 import { DeviceError } from "./developers/device";
 import { UploadError } from "./storage/uploads";
 import { PackageError } from "./packages/common";
+import { ProgramError } from "./program/program";
 import { hasPermission, type Permission } from "@/lib/rbac";
 import type { SessionUser } from "./auth/sessions";
 
@@ -96,7 +97,7 @@ function toResponse(err: unknown): Response {
   if (err instanceof BillingError || err instanceof AdminError || err instanceof AccountError) return apiError(err.code, err.status);
   if (err instanceof RunError) return apiError(err.code, err.status, { retryAfter: err.retryAfter });
   if (err instanceof UnsafeUrlError) return apiError("unsafe_url", 422);
-  if (err instanceof DeviceError || err instanceof UploadError) return apiError(err.code, err.status);
+  if (err instanceof DeviceError || err instanceof UploadError || err instanceof ProgramError) return apiError(err.code, err.status);
   if (err instanceof PackageError) return apiError(err.code, err.status, { details: err.details });
   if (err instanceof ZodError) {
     const details: Record<string, string> = {};
@@ -114,7 +115,7 @@ export function route<C>(handler: (req: NextRequest, ctx: C) => Promise<Response
     try {
       res = await handler(req, ctx);
     } catch (err) {
-      if (!(err instanceof HttpError || err instanceof AuthError || err instanceof StudioError || err instanceof BillingError || err instanceof AdminError || err instanceof AccountError || err instanceof RunError || err instanceof UnsafeUrlError || err instanceof ZodError || err instanceof DeviceError || err instanceof UploadError || err instanceof PackageError)) {
+      if (!(err instanceof HttpError || err instanceof AuthError || err instanceof StudioError || err instanceof BillingError || err instanceof AdminError || err instanceof AccountError || err instanceof RunError || err instanceof UnsafeUrlError || err instanceof ZodError || err instanceof DeviceError || err instanceof UploadError || err instanceof PackageError || err instanceof ProgramError)) {
         console.error(JSON.stringify({ level: "error", requestId, method: req.method, path: req.nextUrl.pathname, error: err instanceof Error ? err.message : String(err) }));
       }
       res = toResponse(err);

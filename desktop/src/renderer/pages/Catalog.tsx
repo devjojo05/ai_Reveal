@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Cpu, HardDrive, Search } from "lucide-react";
 import type { Nav } from "../App";
 import { bytes, call, errorText, money, serverAsset } from "../lib";
-import { Alert, Badge, Empty, Input, Logo, PageTitle, VerificationBadge } from "../ui";
+import { Alert, Badge, Empty, FounderBadge, Input, Logo, PageTitle, VerificationBadge } from "../ui";
 import { t } from "../i18n";
 
 export interface CatalogItem {
@@ -13,7 +13,7 @@ export interface CatalogItem {
   logoUrl: string | null;
   type: string;
   isDemo: boolean;
-  creator: { displayName: string; verified: boolean };
+  creator: { displayName: string; verified: boolean; founder?: boolean };
   plans: { kind: string; priceAmount: string; currency: string; interval: string | null }[];
   activeVersion: { version: string; package: { status: string; runtime: string; metadata: { totalSize?: string; model?: { quantization?: string; architecture?: string }; variants?: unknown[] } } | null } | null;
   verification: "auto" | "manual" | null;
@@ -46,13 +46,13 @@ export function Catalog({ nav, initialQuery }: { nav: Nav; initialQuery?: string
 
   return (
     <div className="fade-in">
-      <PageTitle title={t("Catalogue", "Catalog")} subtitle={t("Des IA vérifiées (modèle réellement testé, code exécuté sans réseau, contenu relu), signées par la plateforme, exécutées sur votre PC : vos échanges ne quittent pas votre machine.", "Verified AI (model really tested, code run offline, content reviewed), signed by the platform, running on your PC: your conversations never leave your machine.")} />
+      <PageTitle title={t("Catalogue", "Catalog")} subtitle={t("Tout tourne sur votre PC. Ce que vous écrivez ne part pas sur Internet.", "Everything runs on your PC. What you type doesn't go online.")} />
       <div className="relative mb-6">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Rechercher une IA (nom, usage, type…)", "Search an AI (name, use, type…)")} className="w-full pl-9" autoFocus />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Rechercher (nom, usage…)", "Search (name, use…)")} className="w-full pl-9" autoFocus />
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
-      {items && items.length === 0 && <Empty>{q ? t("Aucun résultat : essayez un autre mot.", "No results: try another word.") : t("Aucune IA locale publiée pour le moment.", "No local AI published yet.")}</Empty>}
+      {items && items.length === 0 && <Empty>{q ? t("Aucun résultat : essayez un autre mot.", "No results: try another word.") : t("Rien de publié pour l'instant.", "Nothing published yet.")}</Empty>}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {items?.map((p) => {
           const pkg = p.activeVersion?.package?.status === "APPROVED" ? p.activeVersion.package : null;
@@ -81,7 +81,7 @@ export function Catalog({ nav, initialQuery }: { nav: Nav; initialQuery?: string
                   {(pkg?.metadata.variants?.length ?? 0) > 1 && <Badge>{pkg!.metadata.variants!.length} {t("variantes", "variants")}</Badge>}
                   {p.isDemo && <Badge tone="dashed">{t("Démonstration", "Demo")}</Badge>}
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">{t("par", "by")} {p.creator.displayName}</p>
+                <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{t("par", "by")} {p.creator.displayName} {p.creator.founder && <FounderBadge />}</p>
               </div>
             </button>
           );

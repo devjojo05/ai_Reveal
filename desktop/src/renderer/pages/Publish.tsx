@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FileBox, FolderGit2, FolderOpen, History, Play, Plus, Trash2, Upload, X } from "lucide-react";
 import { DROP_EVENT, type Nav } from "../App";
-import { ADJUSTABLE, type Adjustable, type DroppedFile, type ModelMeta, type PersonalModelInfo, type PublishForm, type RunUi } from "../../shared/ipc";
+import { ADJUSTABLE, type Adjustable, type DroppedFile, type ModelMeta, type PersonalModelInfo, type PublishForm, type RunUi, type Source } from "../../shared/ipc";
 import { bytes, call, errorText, on } from "../lib";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Progress, Select, Textarea, VerificationBadge } from "../ui";
 import { Chat, type ChatSession } from "../Chat";
 import { useToast } from "../toast";
 import { t } from "../i18n";
+import { explain } from "./Add";
 
 const TYPES = ["LLM", "CHATBOT", "ASSISTANT", "CODE", "AGENT", "IMAGE", "AUDIO", "VOICE", "VIDEO", "PRODUCTIVITY", "AUTOMATION", "CUSTOM_MODEL", "WORKFLOW", "API"];
 type PlanRow = PublishForm["plans"][number];
@@ -55,7 +56,7 @@ function VersionList({ productId }: { productId: string }) {
   );
 }
 
-export function Publish({ nav }: { nav: Nav }) {
+export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
   const isCreator = nav.info.user?.roles.includes("CREATOR") ?? false;
   const toast = useToast();
   const [runtime, setRuntime] = useState<"llama.cpp" | "web">("llama.cpp");
@@ -84,15 +85,14 @@ export function Publish({ nav }: { nav: Nav }) {
   const [project, setProject] = useState<ProjectInfo | null>(null);
 
   const addVariants = async (picked: { path: string; size: number; name?: string }[]) => {
-    const fresh = picked.filter((p) => !variants.some((x) => x.path === p.path));
-    const read = await Promise.all(fresh.map(async (p) => {
+    const read = await Promise.all(picked.map(async (p) => {
       try {
         return { p, meta: await call<ModelMeta>("studio:inspect", { path: p.path }) };
       } catch (e) {
         return { p, meta: null, error: errorText(e) };
       }
     }));
-    setVariants((l) => [...l, ...read.map(({ p, meta, error: err }) => ({ path: p.path, size: p.size, meta, error: err, label: p.name ?? (meta?.quantization ? `${meta.quantization}` : p.path.split(/[\\/]/).pop()!.replace(/\.gguf$/i, "")) }))].slice(0, 8));
+    setVariants((l) => [...l, ...read.filter(({ p }) => !l.some((x) => x.path === p.path)).map(({ p, meta, error: err }) => ({ path: p.path, size: p.size, meta, error: err, label: p.name ?? (meta?.quantization ? `${meta.quantization}` : p.path.split(/[\\/]/).pop()!.replace(/\.gguf$/i, "")) }))].slice(0, 8));
     const first = read.find((r) => r.meta)?.meta;
     if (first) {
       const pretty = first.name ? first.name.replace(/[-_]+/g, " ").trim() : "";
@@ -112,29 +112,58 @@ export function Publish({ nav }: { nav: Nav }) {
     setError(null);
     try {
       const p = await call<ProjectInfo | null>("studio:pickProject", dir ? { folder: dir } : {});
-      if (p) setProject(p);
+      if (p) {
+        setVariants([]);
+        setFolder(null);
+        setProject(p);
+      }
     } catch (e) {
       setError(errorText(e));
     }
   }
 
+  const reset = () => {
+    setVariants([]);
+    setFolder(null);
+    setProject(null);
+    setError(null);
+  };
+
+  const applySource = (src: Source) => {
+    setError(null);
+    if (src.kind === "gguf") {
+      setProject(null);
+      setFolder(null);
+      setRuntime("llama.cpp");
+      void addVariants(src.files.map((f) => ({ path: f.path, size: f.size })));
+    } else if (src.kind === "project") {
+      void loadProject(src.folder);
+    } else if (src.kind === "web") {
+      setProject(null);
+      setVariants([]);
+      setRuntime("web");
+      setFolder(src.folder);
+      const base = src.folder.split(/[\\/]/).pop() ?? "";
+      setForm((f) => ({ ...f, entry: src.entry, name: f.name || base.replace(/[-_]+/g, " ").trim() }));
+    } else setError(`${src.name} : ${explain(src.reason, src.name).text}`);
+  };
+
+  const pick = async (dir: boolean) => {
+    setError(null);
+    try {
+      const src = await call<Source | null>("add:pick", { folder: dir });
+      if (src) applySource(src);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
   useEffect(() => {
     call<PersonalModelInfo[]>("personal:list").then(setPersonal, () => undefined);
+    if (source) applySource(source);
     const onDrop = (e: Event) => {
       const files = (e as CustomEvent<DroppedFile[]>).detail;
-      const models = files.filter((f) => f.kind === "gguf");
-      const proj = files.find((f) => f.kind === "project");
-      const dir = files.find((f) => f.kind === "folder");
-      if (models.length) {
-        setRuntime("llama.cpp");
-        addVariants(models);
-        toast(t(`${models.length} fichier(s) ajouté(s) comme variante(s).`, `${models.length} file(s) added as variant(s).`), "success");
-      } else if (proj) void loadProject(proj.path);
-      else if (dir) {
-        setRuntime("web");
-        setFolder(dir.path);
-        toast(t("Dossier choisi pour une IA en code.", "Folder chosen for a code AI."), "success");
-      } else toast(t("Déposez des fichiers .gguf ou un dossier.", "Drop .gguf files or a folder."), "warning");
+      call<Source>("add:detect", { paths: files.map((f) => f.path).slice(0, 8) }).then(applySource, (err) => setError(errorText(err)));
     };
     window.addEventListener(DROP_EVENT, onDrop);
     return () => window.removeEventListener(DROP_EVENT, onDrop);
@@ -273,13 +302,17 @@ export function Publish({ nav }: { nav: Nav }) {
   };
 
   const summary = log.find((l) => l.type === "summary");
+  const chosen = Boolean(project || variants.length || folder);
 
   return (
     <div className="fade-in">
       <PageTitle
-        title={t("Publier une IA", "Publish an AI")}
-        subtitle={t("Votre modèle est chiffré sur ce PC avant l'envoi. La plateforme le vérifie automatiquement (chargé et testé pour de vrai, contenu et licence relus), le signe et le publie avec le badge orange.", "Your model is encrypted on this PC before upload. The platform verifies it automatically (really loaded and tested, content and licence reviewed), signs it and publishes it with the orange badge.")}
+        title={t("Publier", "Publish")}
+        subtitle={t("Le fichier est chiffré sur ce PC avant l'envoi, puis testé par la plateforme. S'il passe, il est en ligne avec le badge orange.", "The file is encrypted on this PC before upload, then tested by the platform. If it passes, it goes live with the orange badge.")}
       />
+      <p className="-mt-5 mb-8 text-sm text-muted-foreground">
+        {t("Première fois ?", "First time?")} <button className="underline underline-offset-2" onClick={() => nav.go({ name: "creator" })}>{t("Comment devenir créateur", "How to become a creator")}</button>
+      </p>
 
       {mine.length > 0 && (
         <Card className="mb-8 p-5">
@@ -307,56 +340,52 @@ export function Publish({ nav }: { nav: Nav }) {
         </Card>
       )}
 
-      <Card className="mb-8 flex flex-wrap items-center justify-between gap-4 p-5">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold"><FolderGit2 className="size-4" aria-hidden /> {t("Publier un projet existant", "Publish an existing project")}</h2>
-          {project ? (
-            <p className="mt-1 text-xs">{project.name} · v{project.version} · {project.runtime} · {project.plans} {t("offre(s)", "plan(s)")} — <span className="font-mono text-muted-foreground">{project.folder}</span></p>
-          ) : (
-            <p className="mt-1 text-xs text-muted-foreground">{t("Un dossier avec aimarket.json (créé par la CLI ou à la main) : publié tel quel. Vous pouvez aussi le glisser ici.", "A folder with aimarket.json (made by the CLI or by hand): published as is. You can also drag it here.")}</p>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => void loadProject()}><FolderOpen className="size-3.5" aria-hidden /> {t("Choisir le dossier", "Choose the folder")}</Button>
-          {project && <Button size="sm" disabled={running} onClick={() => void publishProject()}><Upload className="size-3.5" aria-hidden /> {t("Publier ce projet", "Publish this project")}</Button>}
-        </div>
-      </Card>
-      <p className="mb-6 text-sm text-muted-foreground">{t("Ou remplissez le formulaire ci-dessous. Première fois ?", "Or fill in the form below. First time?")} <button className="underline underline-offset-2" onClick={() => nav.go({ name: "guide", section: "publier" })}>{t("Le guide pas à pas", "The step-by-step guide")}</button>.</p>
-
       <div className="flex flex-col gap-8">
         <section className="flex flex-col gap-4">
-          <h2 className="font-semibold">{t("1. Le modèle", "1. The model")}</h2>
-          <div className="flex gap-2">
-            {(["llama.cpp", "web"] as const).map((r) => (
-              <button key={r} onClick={() => setRuntime(r)} className={`flex-1 border border-foreground p-4 text-left text-sm ${runtime === r ? "bg-foreground text-background" : "hover:bg-muted"}`}>
-                <span className="font-medium">{r === "llama.cpp" ? t("Modèle texte GGUF", "GGUF text model") : t("IA en code JS / WASM", "JS / WASM code AI")}</span>
-                <span className={`mt-1 block text-xs ${runtime === r ? "opacity-80" : "text-muted-foreground"}`}>
-                  {r === "llama.cpp" ? t("Chat, code, assistant : exécuté par le moteur llama.cpp intégré.", "Chat, code, assistant: run by the built-in llama.cpp engine.") : t("Images, audio, vision… : votre code tourne dans un bac à sable, sans réseau.", "Images, audio, vision…: your code runs in a sandbox, with no network.")}
-                </span>
-              </button>
-            ))}
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">{t("1. Ce que vous publiez", "1. What you publish")}</h2>
+            {chosen && <Button size="sm" variant="ghost" onClick={reset}>{t("Changer", "Change")}</Button>}
           </div>
-          {runtime === "llama.cpp" ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <Button variant="outline" onClick={async () => addVariants(await call<{ path: string; size: number }[]>("studio:pickModels"))}>
-                  <FileBox className="size-4" aria-hidden /> {t("Ajouter des fichiers .gguf", "Add .gguf files")}
-                </Button>
+          {!chosen && (
+            <div className="flex flex-col items-start gap-3 border-2 border-dashed border-foreground p-6">
+              <p className="text-sm">{t("Glissez-le ici, ou choisissez :", "Drop it here, or choose:")}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => void pick(false)}><FileBox className="size-4" aria-hidden /> {t("Un fichier", "A file")}</Button>
+                <Button variant="outline" onClick={() => void pick(true)}><FolderOpen className="size-4" aria-hidden /> {t("Un dossier", "A folder")}</Button>
                 {personal.length > 0 && (
                   <Select
                     className="h-10 text-sm"
                     value=""
                     onChange={(e) => {
                       const m = personal.find((x) => x.id === e.target.value);
-                      if (m) addVariants([{ path: m.path, size: m.size, name: m.name }]);
+                      if (m) {
+                        setProject(null);
+                        setFolder(null);
+                        setRuntime("llama.cpp");
+                        void addVariants([{ path: m.path, size: m.size, name: m.name }]);
+                      }
                     }}
                   >
-                    <option value="">{t("Ajouter un de mes modèles…", "Add one of my models…")}</option>
+                    <option value="">{t("Un de mes modèles…", "One of my models…")}</option>
                     {personal.map((m) => <option key={m.id} value={m.id}>{m.name} · {bytes(m.size)}</option>)}
                   </Select>
                 )}
-                <span className="text-xs text-muted-foreground">{t("Ou glissez les fichiers ici. Plusieurs fichiers = plusieurs variantes (ex. Q4 léger, Q8 précis) : chaque acheteur télécharge celle qui convient à son PC.", "Or drag the files here. Several files = several variants (e.g. light Q4, precise Q8): each buyer downloads the one that fits their PC.")}</span>
               </div>
+              <p className="text-xs text-muted-foreground">{t(".gguf, plusieurs tailles du même modèle, archive .zip, projet aimarket.json, ou dossier de code JavaScript / WebAssembly.", ".gguf, several sizes of the same model, .zip archive, aimarket.json project, or JavaScript / WebAssembly code folder.")}</p>
+            </div>
+          )}
+          {project && (
+            <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-sm font-semibold"><FolderGit2 className="size-4" aria-hidden /> {project.name}</p>
+                <p className="mt-1 text-xs text-muted-foreground">v{project.version} · {project.runtime} · {project.plans} {t("offre(s)", "plan(s)")} · <span className="font-mono">{project.folder}</span></p>
+                <p className="mt-1 text-xs text-muted-foreground">{t("Publié tel que décrit dans aimarket.json.", "Published as described in aimarket.json.")}</p>
+              </div>
+              <Button disabled={running} onClick={() => void publishProject()}><Upload className="size-4" aria-hidden /> {running ? t("Publication…", "Publishing…") : t("Publier ce projet", "Publish this project")}</Button>
+            </Card>
+          )}
+          {!project && runtime === "llama.cpp" && variants.length > 0 && (
+            <div className="flex flex-col gap-3">
               {variants.map((v, i) => (
                 <div key={v.path} className="grid grid-cols-[1fr_200px_auto_auto] items-center gap-2">
                   <span className="min-w-0">
@@ -379,13 +408,16 @@ export function Publish({ nav }: { nav: Nav }) {
                   <Chat session={trial} emptyText={t("Essai local : rien n'est envoyé. Modifiez les réglages puis relancez « Essayer ».", "Local trial: nothing is sent. Change the settings, then click \"Try\" again.")} />
                 </Card>
               )}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => void pick(false)}><Plus className="size-3.5" aria-hidden /> {t("Ajouter une autre taille", "Add another size")}</Button>
+                <span className="text-xs text-muted-foreground">{t("Plusieurs tailles (Q4 léger, Q8 précis…) : chaque acheteur reçoit celle qui convient à son PC.", "Several sizes (light Q4, precise Q8…): each buyer gets the one that suits their PC.")}</span>
+              </div>
             </div>
-          ) : (
+          )}
+          {!project && runtime === "web" && folder && (
             <div className="grid grid-cols-[auto_1fr] items-center gap-3">
-              <Button variant="outline" onClick={async () => setFolder(await call<string | null>("studio:pickFolder"))}>
-                <FolderOpen className="size-4" aria-hidden /> {t("Choisir le dossier", "Choose the folder")}
-              </Button>
-              <span className="truncate font-mono text-xs text-muted-foreground">{folder ?? t("aucun dossier", "no folder")}</span>
+              <span className="text-sm font-medium">{t("Dossier", "Folder")}</span>
+              <span className="truncate font-mono text-xs text-muted-foreground">{folder}</span>
               <div className="col-span-2 grid grid-cols-3 gap-3">
                 <Field label={t("Fichier d'entrée", "Entry file")}><Input value={form.entry} onChange={set("entry")} /></Field>
                 <Field label={t("Entrée", "Input")}>
@@ -404,6 +436,10 @@ export function Publish({ nav }: { nav: Nav }) {
           )}
         </section>
 
+        {error && <Alert tone="danger">{error}</Alert>}
+
+        {chosen && !project && (
+          <>
         <section className="grid grid-cols-2 gap-4">
           <h2 className="col-span-2 font-semibold">{t("2. La fiche", "2. The listing")}</h2>
           <Field label={t("Nom", "Name")}><Input value={form.name} onChange={set("name")} maxLength={80} /></Field>
@@ -419,7 +455,7 @@ export function Publish({ nav }: { nav: Nav }) {
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className="font-semibold">{t("3. Les offres", "3. The plans")} <span className="text-sm font-normal text-muted-foreground">— {t("en USDC ou SOL uniquement", "in USDC or SOL only")}</span></h2>
+          <h2 className="font-semibold">{t("3. Les offres", "3. The plans")} <span className="text-sm font-normal text-muted-foreground">({t("en USDC ou SOL", "in USDC or SOL")})</span></h2>
           {plans.map((p, i) => (
             <div key={i} className="grid grid-cols-[1fr_160px_120px_100px_110px_auto] items-end gap-2">
               <Field label={t("Nom", "Name")}><Input value={p.name} onChange={(e) => setPlans((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></Field>
@@ -526,9 +562,10 @@ export function Publish({ nav }: { nav: Nav }) {
           </label>
         </section>
 
-        {error && <Alert tone="danger">{error}</Alert>}
-        {missing.length > 0 && <p className="text-sm text-muted-foreground">{t("Il manque", "Missing")} : {missing.join(", ")}.</p>}
-        <div><Button onClick={go} disabled={running || missing.length > 0}><Upload className="size-4" aria-hidden /> {running ? t("Publication en cours…", "Publishing…") : t("Chiffrer et publier", "Encrypt and publish")}</Button></div>
+            {missing.length > 0 && <p className="text-sm text-muted-foreground">{t("Il manque", "Missing")} : {missing.join(", ")}.</p>}
+            <div><Button onClick={go} disabled={running || missing.length > 0}><Upload className="size-4" aria-hidden /> {running ? t("Publication en cours…", "Publishing…") : t("Chiffrer et publier", "Encrypt and publish")}</Button></div>
+          </>
+        )}
 
         {(log.length > 0 || progress) && (
           <Card className="p-5">

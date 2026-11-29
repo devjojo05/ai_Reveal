@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, Check, Star } from "lucide-react";
+import { Award, BadgeCheck, Check, Star } from "lucide-react";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 import { getCurrentUser } from "@/server/auth/current";
@@ -73,6 +73,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               {P.by} <span className="text-foreground">{p.creator.displayName}</span>
               {p.creator.verified && <BadgeCheck className="size-4" aria-label={t.store.verified} />}
             </Link>
+            {p.creator.user._count.programApplications > 0 && (
+              <Badge variant="outline"><Award className="size-3" aria-hidden /> {t.store.founder}</Badge>
+            )}
             {rating != null && (
               <span className="flex items-center gap-1 tabular-nums">
                 <Star className="size-4 fill-current" aria-hidden /> {rating.toFixed(1)} · {p.ratingCount} {P.reviews.toLowerCase()}

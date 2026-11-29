@@ -7,16 +7,16 @@ import { useToast } from "../toast";
 import { t } from "../i18n";
 
 const SECTIONS = (): [string, string][] => [
-  ["facons", t("Les trois façons d'ajouter une IA", "Three ways to add an AI")],
+  ["facons", t("Pour vous ou pour les autres", "For you or for others")],
   ["trouver", t("1. Trouver un modèle", "1. Find a model")],
-  ["essayer", t("2. L'essayer en privé", "2. Try it privately")],
-  ["publier", t("3. Le publier depuis l'app", "3. Publish it from the app")],
-  ["verification", t("4. La vérification automatique", "4. Automatic verification")],
+  ["essayer", t("2. L'essayer chez vous", "2. Try it at home")],
+  ["publier", t("3. Le publier", "3. Publish it")],
+  ["verification", t("4. Ce que la plateforme vérifie", "4. What the platform checks")],
   ["refus", t("5. Corriger un refus", "5. Fix a rejection")],
   ["versions", t("6. Mettre à jour", "6. Update")],
-  ["cli", t("7. En ligne de commande", "7. Command line")],
-  ["web", t("8. Une IA en code (JS / WASM)", "8. A code AI (JS / WASM)")],
+  ["web", t("7. Un modèle en code (JS / WASM)", "7. A code model (JS / WASM)")],
   ["faq", t("Questions fréquentes", "FAQ")],
+  ["cli", t("Développeurs : ligne de commande", "Developers: command line")],
 ];
 
 const SIZES: { model: string; q: string; gb: number }[] = [
@@ -94,23 +94,20 @@ export function Guide({ nav, section }: { nav: Nav; section?: string }) {
 
         <div className="flex min-w-0 flex-col gap-12">
           <Section id="facons" title={title("facons")}>
-            <div className="grid grid-cols-3 gap-3">
+            <p>{t("Tout passe par l'onglet Ajouter : un fichier, un dossier, une archive .zip ou un lien Hugging Face. L'app reconnaît ce que c'est, puis vous choisissez.", "Everything goes through the Add tab: a file, a folder, a .zip archive or a Hugging Face link. The app recognises what it is, then you choose.")}</p>
+            <div className="grid grid-cols-2 gap-3">
               <Card className="p-4">
                 <p className="font-medium">{t("Pour vous seul", "Just for you")}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{t("« Mes modèles » dans la Bibliothèque : un fichier .gguf, un glisser-déposer ou un lien Hugging Face. Rien n'est publié.", "\"My models\" in the Library: a .gguf file, a drag and drop or a Hugging Face link. Nothing is published.")}</p>
-                <Button size="sm" variant="outline" className="mt-3" onClick={() => nav.go({ name: "library" })}><FileBox className="size-3.5" aria-hidden /> {t("Mes modèles", "My models")}</Button>
+                <p className="mt-1 text-xs text-muted-foreground">{t("« Utiliser sur ce PC » : le modèle rejoint « Mes modèles ». Rien n'est publié ni envoyé.", "\"Use on this PC\": the model goes to \"My models\". Nothing is published or sent.")}</p>
+                <Button size="sm" variant="outline" className="mt-3" onClick={() => nav.go({ name: "add" })}><FileBox className="size-3.5" aria-hidden /> {t("Ajouter", "Add")}</Button>
               </Card>
               <Card className="p-4">
-                <p className="font-medium">{t("Publier depuis l'app", "Publish from the app")}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{t("Le formulaire Publier : fichiers, fiche, licence, offres ; le reste est facultatif. Le plus simple pour partager ou vendre.", "The Publish form: files, listing, licence, plans; the rest is optional. The easiest way to share or sell.")}</p>
-                <Button size="sm" variant="outline" className="mt-3" onClick={() => nav.go({ name: "publish" })}><Upload className="size-3.5" aria-hidden /> {t("Publier", "Publish")}</Button>
-              </Card>
-              <Card className="p-4">
-                <p className="font-medium">{t("Ligne de commande", "Command line")}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{t("La CLI aimarket et un fichier aimarket.json : idéal pour automatiser ou versionner. Un dossier de projet se publie aussi depuis l'app.", "The aimarket CLI and an aimarket.json file: ideal to automate or version. A project folder can also be published from the app.")}</p>
-                <Button size="sm" variant="outline" className="mt-3" onClick={() => go("cli")}>{t("Voir la CLI", "See the CLI")}</Button>
+                <p className="font-medium">{t("Pour les autres", "For others")}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t("« Publier » : une fiche, un prix (ou gratuit), et la plateforme le teste avant de le mettre en ligne.", "\"Publish\": a listing, a price (or free), and the platform tests it before putting it online.")}</p>
+                <Button size="sm" variant="outline" className="mt-3" onClick={() => nav.go({ name: "creator" })}><Upload className="size-3.5" aria-hidden /> {t("Devenir créateur", "Become a creator")}</Button>
               </Card>
             </div>
+            <p className="text-xs text-muted-foreground">{t("Développeurs : une ligne de commande existe aussi, elle est facultative.", "Developers: there is also a command line, it's optional.")} <button className="underline underline-offset-2" onClick={() => go("cli")}>{t("Voir", "See")}</button></p>
           </Section>
 
           <Section id="trouver" title={title("trouver")}>
@@ -132,21 +129,22 @@ export function Guide({ nav, section }: { nav: Nav; section?: string }) {
               </tbody>
             </table>
             <p>{t("Vérifiez la licence sur la page du modèle (onglet « Model card ») : Apache 2.0 et MIT permettent la vente ; une licence « NC » (non commerciale) ou « research only » interdit les offres payantes, et la vérification automatique refuse alors la publication payante.", "Check the licence on the model page (\"Model card\" tab): Apache 2.0 and MIT allow selling; an \"NC\" (non-commercial) or \"research only\" licence forbids paid plans, and automatic verification then rejects a paid publication.")}</p>
-            <p className="text-muted-foreground">{t("Sécurité : sur Hugging Face, chaque fichier affiche son empreinte SHA-256. Collez-la lors de l'ajout par lien : l'app refuse un fichier différent.", "Security: on Hugging Face, every file shows its SHA-256 fingerprint. Paste it when adding by link: the app refuses a different file.")}</p>
+            <p className="text-muted-foreground">{t("Le plus simple : collez l'adresse de la page Hugging Face dans l'onglet Ajouter. L'app liste les fichiers, indique celui qui convient à ce PC et vérifie son empreinte au téléchargement.", "The easiest: paste the Hugging Face page address into the Add tab. The app lists the files, points out the one for this PC and checks its fingerprint while downloading.")}</p>
+            <p className="text-muted-foreground">{t("Les fichiers .safetensors ou .bin sont les fichiers d'origine : l'app ne les lit pas, il faut la version GGUF du même modèle.", ".safetensors or .bin files are the original files: the app doesn't read them, you need the GGUF version of the same model.")}</p>
           </Section>
 
           <Section id="essayer" title={title("essayer")}>
             <ol className="flex flex-col gap-3">
-              <Step n={1}>{t("Bibliothèque → « Mes modèles » → « Fichier du PC », ou glissez le fichier .gguf n'importe où dans la fenêtre.", "Library → \"My models\" → \"File on this PC\", or drag the .gguf file anywhere into the window.")}</Step>
-              <Step n={2}>{t("Pas encore téléchargé ? « Lien Hugging Face » : collez le lien du fichier (bouton « download » sur Hugging Face). L'app télécharge et vérifie que c'est bien un GGUF.", "Not downloaded yet? \"Hugging Face link\": paste the file link (\"download\" button on Hugging Face). The app downloads it and checks it really is a GGUF.")}</Step>
-              <Step n={3}>{t("« Lancer » : conversation sur votre PC, tous les réglages ouverts (température, longueur, instructions…). Rien ne part sur Internet.", "\"Open\": a conversation on your PC, with every setting available (temperature, length, instructions…). Nothing goes to the Internet.")}</Step>
+              <Step n={1}>{t("Glissez le fichier n'importe où dans la fenêtre, ou onglet Ajouter → « Choisir un fichier ».", "Drop the file anywhere into the window, or Add tab → \"Choose a file\".")}</Step>
+              <Step n={2}>{t("Pas encore téléchargé ? Collez l'adresse de la page Hugging Face, puis « Télécharger » sur le fichier conseillé.", "Not downloaded yet? Paste the Hugging Face page address, then \"Download\" on the suggested file.")}</Step>
+              <Step n={3}>{t("« Utiliser sur ce PC » : la conversation s'ouvre, avec tous les réglages (température, longueur, instructions…). Rien ne part sur Internet.", "\"Use on this PC\": the conversation opens, with every setting (temperature, length, instructions…). Nothing goes online.")}</Step>
             </ol>
             <p className="text-muted-foreground">{t("Un modèle personnel n'est pas vérifié par la plateforme : l'app l'indique. Il n'est visible que par vous.", "A personal model is not verified by the platform: the app says so. Only you can see it.")}</p>
           </Section>
 
           <Section id="publier" title={title("publier")}>
             <ol className="flex flex-col gap-3">
-              <Step n={1}>{t("Le modèle : « Ajouter des fichiers .gguf » (ou glissez-les sur la page Publier). Plusieurs fichiers du même modèle = variantes : chaque acheteur reçoit celle qui convient à son PC.", "The model: \"Add .gguf files\" (or drag them onto the Publish page). Several files of the same model = variants: each buyer gets the one that fits their PC.")}</Step>
+              <Step n={1}>{t("Ce que vous publiez : un fichier, un dossier ou une archive (glissez-les sur la page Publier). Plusieurs tailles du même modèle : chaque acheteur reçoit celle qui convient à son PC.", "What you publish: a file, a folder or an archive (drop them onto the Publish page). Several sizes of the same model: each buyer gets the one that suits their PC.")}</Step>
               <Step n={2}>{t("La fiche : nom, accroche, description, instructions, suggestions de départ, licence.", "The listing: name, tagline, description, instructions, starter suggestions, licence.")}</Step>
               <Step n={3}>{t("« Essayer » à côté d'un fichier : le modèle se charge sur votre PC avec exactement ces réglages. Ajustez jusqu'à ce que ce soit bien.", "\"Try\" next to a file: the model loads on your PC with exactly these settings. Adjust until it feels right.")}</Step>
               <Step n={4}>{t("Les offres : gratuite, achat unique ou abonnement, en USDC ou SOL. Une offre payante demande un wallet de réception.", "The plans: free, one-time or subscription, in USDC or SOL. A paid plan needs a payout wallet.")}</Step>
@@ -201,6 +199,36 @@ export function Guide({ nav, section }: { nav: Nav; section?: string }) {
             <p>{t("Gardez le même nom et augmentez le numéro de version (1.0.0 → 1.1.0). La nouvelle version est vérifiée, puis remplace l'ancienne chez les acheteurs à leur prochaine synchronisation. Un problème ? « Vos IA » → Versions → « Redistribuer cette version » sur une version précédente.", "Keep the same name and increase the version number (1.0.0 → 1.1.0). The new version is verified, then replaces the old one for buyers at their next sync. A problem? \"Your AIs\" → Versions → \"Redistribute this version\" on a previous version.")}</p>
           </Section>
 
+          <Section id="web" title={title("web")}>
+            <p>{t("Pour la vision, l'audio, les images… (transformers.js, onnxruntime-web, WebGPU) : votre code tourne dans un bac à sable sans réseau. Il exporte run (et load si besoin) :", "For vision, audio, images… (transformers.js, onnxruntime-web, WebGPU): your code runs in a sandbox with no network. It exports run (and load if needed):")}</p>
+            <Code>{`// index.js
+let weights;
+export async function load(ctx) {
+  ctx.progress(0.2, "Loading weights…");
+  weights = await (await fetch(ctx.fileUrl("weights.bin"))).arrayBuffer();
+}
+export async function run(input, ctx) {
+  return { type: "text", text: String(input).toUpperCase() };
+  // { type: "image", dataUrl }, { type: "audio", dataUrl }, { type: "json", data }
+}`}</Code>
+            <p>{t("Publier → « Un dossier » : l'app reconnaît le code (index.js, main.js ou le « main » de package.json). Les fichiers sont lus avec ctx.fileUrl(), sans adresse Internet.", "Publish → \"A folder\": the app recognises the code (index.js, main.js or package.json's \"main\"). Files are read with ctx.fileUrl(), with no Internet address.")}</p>
+          </Section>
+
+          <Section id="faq" title={title("faq")}>
+            {[
+              [t("Mon modèle est-il protégé ?", "Is my model protected?"), t("Il est chiffré sur votre PC avant l'envoi, reste chiffré chez les acheteurs et n'est déchiffré que pendant l'utilisation. La protection est dissuasive, pas inviolable.", "It is encrypted on your PC before upload, stays encrypted on buyers' PCs and is only decrypted while in use. The protection is a deterrent, not unbreakable.")],
+              [t("Combien de temps prend la vérification ?", "How long does verification take?"), t("Quelques secondes à quelques minutes selon la taille : le modèle est réellement chargé et testé.", "A few seconds to a few minutes depending on size: the model is really loaded and tested.")],
+              [t("Puis-je publier un modèle d'image ou de parole ?", "Can I publish an image or speech model?"), t("Oui, en IA « web » (JS / WASM). Les moteurs natifs dédiés ne sont pas encore intégrés.", "Yes, as a \"web\" AI (JS / WASM). Dedicated native engines are not built in yet.")],
+              [t("Faut-il une carte graphique ?", "Do I need a graphics card?"), t("Non : le moteur fonctionne aussi sur le processeur, plus lentement. L'app conseille la variante adaptée à chaque PC.", "No: the engine also runs on the processor, more slowly. The app recommends the right variant for each PC.")],
+              [t("Mon PC est perdu ou revendu ?", "My PC was lost or sold?"), t("Depuis un autre appareil : Réglages → Appareils du compte → Retirer. Sur le PC lui-même : Réglages → Effacer toutes les données.", "From another device: Settings → Account devices → Remove. On the PC itself: Settings → Erase all data.")],
+            ].map(([q, a]) => (
+              <details key={q} className="border border-foreground p-3">
+                <summary className="cursor-pointer font-medium">{q}</summary>
+                <p className="mt-2 text-muted-foreground">{a}</p>
+              </details>
+            ))}
+          </Section>
+
           <Section id="cli" title={title("cli")}>
             <p>{t("Cinq commandes, dans l'ordre, depuis le dossier qui contient votre fichier .gguf (PowerShell sous Windows). Prérequis : Node.js 20 ou plus (nodejs.org).", "Five commands, in order, from the folder that contains your .gguf file (PowerShell on Windows). Requirement: Node.js 20 or later (nodejs.org).")}</p>
             <ol className="flex flex-col gap-4">
@@ -240,37 +268,7 @@ Invoke-WebRequest ${nav.info.serverUrl}/cli/aimarket.mjs -OutFile aimarket.mjs`}
   { "src": "./mon-modele-Q4_K_M.gguf", "label": "Léger" },
   { "src": "./mon-modele-Q8_0.gguf", "label": "Précis" }
 ]`}</Code>
-            <p>{t("Un dossier contenant déjà aimarket.json se publie aussi depuis l'app : Publier → « Publier un projet existant ».", "A folder that already contains aimarket.json can also be published from the app: Publish → \"Publish an existing project\".")}</p>
-          </Section>
-
-          <Section id="web" title={title("web")}>
-            <p>{t("Pour la vision, l'audio, les images… (transformers.js, onnxruntime-web, WebGPU) : votre code tourne dans un bac à sable sans réseau. Il exporte run (et load si besoin) :", "For vision, audio, images… (transformers.js, onnxruntime-web, WebGPU): your code runs in a sandbox with no network. It exports run (and load if needed):")}</p>
-            <Code>{`// index.js
-let weights;
-export async function load(ctx) {
-  ctx.progress(0.2, "Loading weights…");
-  weights = await (await fetch(ctx.fileUrl("weights.bin"))).arrayBuffer();
-}
-export async function run(input, ctx) {
-  return { type: "text", text: String(input).toUpperCase() };
-  // { type: "image", dataUrl }, { type: "audio", dataUrl }, { type: "json", data }
-}`}</Code>
-            <p>{t("Publier → « IA en code JS / WASM » → choisissez le dossier. Tous les fichiers du paquet sont lus avec ctx.fileUrl() ; aucune adresse Internet.", "Publish → \"JS / WASM code AI\" → choose the folder. All package files are read with ctx.fileUrl(); no Internet address.")}</p>
-          </Section>
-
-          <Section id="faq" title={title("faq")}>
-            {[
-              [t("Mon modèle est-il protégé ?", "Is my model protected?"), t("Il est chiffré sur votre PC avant l'envoi, reste chiffré chez les acheteurs et n'est déchiffré que pendant l'utilisation. La protection est dissuasive, pas inviolable.", "It is encrypted on your PC before upload, stays encrypted on buyers' PCs and is only decrypted while in use. The protection is a deterrent, not unbreakable.")],
-              [t("Combien de temps prend la vérification ?", "How long does verification take?"), t("Quelques secondes à quelques minutes selon la taille : le modèle est réellement chargé et testé.", "A few seconds to a few minutes depending on size: the model is really loaded and tested.")],
-              [t("Puis-je publier un modèle d'image ou de parole ?", "Can I publish an image or speech model?"), t("Oui, en IA « web » (JS / WASM). Les moteurs natifs dédiés ne sont pas encore intégrés.", "Yes, as a \"web\" AI (JS / WASM). Dedicated native engines are not built in yet.")],
-              [t("Faut-il une carte graphique ?", "Do I need a graphics card?"), t("Non : le moteur fonctionne aussi sur le processeur, plus lentement. L'app conseille la variante adaptée à chaque PC.", "No: the engine also runs on the processor, more slowly. The app recommends the right variant for each PC.")],
-              [t("Mon PC est perdu ou revendu ?", "My PC was lost or sold?"), t("Depuis un autre appareil : Réglages → Appareils du compte → Retirer. Sur le PC lui-même : Réglages → Effacer toutes les données.", "From another device: Settings → Account devices → Remove. On the PC itself: Settings → Erase all data.")],
-            ].map(([q, a]) => (
-              <details key={q} className="border border-foreground p-3">
-                <summary className="cursor-pointer font-medium">{q}</summary>
-                <p className="mt-2 text-muted-foreground">{a}</p>
-              </details>
-            ))}
+            <p>{t("Un dossier qui contient déjà aimarket.json se publie aussi depuis l'app : Publier → « Un dossier ».", "A folder that already contains aimarket.json can also be published from the app: Publish → \"A folder\".")}</p>
           </Section>
         </div>
       </div>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Download, History, Play, RefreshCw, Search, Store, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Download, History, Megaphone, Play, RefreshCw, Search, Store, Trash2, Upload, X } from "lucide-react";
 import type { Nav } from "../App";
 import type { LibraryItem } from "../../shared/ipc";
 import { bytes, call, date, ERRORS, errorText, on, serverAsset } from "../lib";
 import { Alert, Badge, Button, Card, Input, Logo, PageTitle, Progress, Select, VerificationBadge } from "../ui";
 import { MyModels } from "./MyModels";
 import { useToast } from "../toast";
-import { t } from "../i18n";
+import { lang, locale, t } from "../i18n";
 
 export function Library({ nav }: { nav: Nav }) {
   const [items, setItems] = useState<LibraryItem[] | null>(null);
@@ -45,7 +45,7 @@ export function Library({ nav }: { nav: Nav }) {
     <div className="fade-in">
       <PageTitle
         title={t("Bibliothèque", "Library")}
-        subtitle={t("Vos IA. Elles sont stockées chiffrées sur ce PC et ne sont déchiffrées que pendant leur utilisation.", "Your AIs. They are stored encrypted on this PC and only decrypted while in use.")}
+        subtitle={t("Ce qui est installé sur ce PC.", "Your AIs. They are stored encrypted on this PC and only decrypted while in use.")}
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()}>
             <RefreshCw className="size-3.5" aria-hidden /> {t("Synchroniser", "Sync")}
@@ -53,15 +53,16 @@ export function Library({ nav }: { nav: Nav }) {
         }
       />
       {error && <Alert tone="danger">{error}</Alert>}
+      <LaunchBanner nav={nav} />
       {items && items.length === 0 && (
         <Card className="mb-6 p-6">
           <h2 className="text-lg font-semibold">{t("Bienvenue dans ai_Reveal", "Welcome to ai_Reveal")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("Trois façons d'avoir une IA sur ce PC, en quelques minutes :", "Three ways to get an AI on this PC, in a few minutes:")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Pour commencer :", "To get started:")}</p>
           <div className="mt-5 grid grid-cols-3 gap-3">
             {[
-              { icon: Store, title: t("Le catalogue", "The catalog"), text: t("Des IA vérifiées, gratuites ou payantes en crypto.", "Verified AI, free or paid in crypto."), go: () => nav.go({ name: "catalog" }) },
-              { icon: Download, title: t("Votre propre modèle", "Your own model"), text: t("Un fichier .gguf ou un lien Hugging Face, pour vous seul (« Mes modèles » ci-dessous).", "A .gguf file or a Hugging Face link, just for you (\"My models\" below)."), go: () => document.getElementById("my-models")?.scrollIntoView({ behavior: "smooth" }) },
-              { icon: Upload, title: t("Publier", "Publish"), text: t("Vendez ou partagez votre IA : vérifiée et signée automatiquement.", "Sell or share your AI: verified and signed automatically."), go: () => nav.go({ name: "publish" }) },
+              { icon: Store, title: t("Le catalogue", "The catalog"), text: t("Des modèles prêts à l'emploi, gratuits ou payants.", "Ready-to-use models, free or paid."), go: () => nav.go({ name: "catalog" }) },
+              { icon: Download, title: t("Votre propre modèle", "Your own model"), text: t("Un fichier, un dossier ou un lien Hugging Face.", "A file, a folder or a Hugging Face link."), go: () => nav.go({ name: "add" }) },
+              { icon: Upload, title: t("Devenir créateur", "Become a creator"), text: t("Vendez ou partagez ce que vous avez fait.", "Sell or share what you made."), go: () => nav.go({ name: "creator" }) },
             ].map((c) => (
               <button key={c.title} onClick={c.go} className="flex flex-col gap-2 border border-foreground p-4 text-left transition hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_var(--foreground)]">
                 <c.icon className="size-5" aria-hidden />
@@ -92,7 +93,7 @@ export function Library({ nav }: { nav: Nav }) {
       {items && items.length > 4 && (
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Filtrer vos IA", "Filter your AIs")} className="w-full pl-9" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Filtrer", "Filter")} className="w-full pl-9" />
         </div>
       )}
       <div className="flex flex-col gap-3">
@@ -104,7 +105,7 @@ export function Library({ nav }: { nav: Nav }) {
                 <h2 className="truncate font-semibold">{i.name}</h2>
                 {i.version && <Badge>v{i.version}</Badge>}
                 <VerificationBadge level={i.verification} />
-                {i.owner && <Badge tone="dashed">{t("Votre IA", "Your AI")}</Badge>}
+                {i.owner && <Badge tone="dashed">{t("À vous", "Yours")}</Badge>}
                 {i.access && !i.access.expired && <Badge>{i.access.plan}{i.access.endsAt ? ` · ${t("jusqu'au", "until")} ${date(i.access.endsAt)}` : ""}</Badge>}
                 {i.access?.expired && <Badge tone="strong">{t("Accès terminé", "Access ended")}{i.access.endsAt ? ` ${t("le", "on")} ${date(i.access.endsAt)}` : ""}</Badge>}
               </div>
@@ -139,7 +140,7 @@ export function Library({ nav }: { nav: Nav }) {
                   >
                     {i.variants.map((v) => (
                       <option key={v.fileId} value={v.fileId}>
-                        {v.label}{v.quantization ? ` · ${v.quantization}` : ""} · {bytes(v.sizeBytes)}{v.minVramGb != null ? ` · ${v.minVramGb} ${t("Go", "GB")} VRAM` : ""}{v.recommended ? t(" — conseillée", " — recommended") : ""}{v.downloaded ? t(" — installée", " — installed") : ""}
+                        {v.label}{v.quantization ? ` · ${v.quantization}` : ""} · {bytes(v.sizeBytes)}{v.minVramGb != null ? ` · ${v.minVramGb} ${t("Go", "GB")} VRAM` : ""}{v.recommended ? t(" · conseillée", " · recommended") : ""}{v.downloaded ? t(" · installée", " · installed") : ""}
                       </option>
                     ))}
                   </Select>
@@ -187,6 +188,47 @@ export function Library({ nav }: { nav: Nav }) {
       <div id="my-models" className="mt-8">
         <MyModels nav={nav} />
       </div>
+    </div>
+  );
+}
+
+interface ProgramTeaser {
+  settings: { enabled: boolean; standardCommissionBps: number; founder: { left: number; commissionBps: number }; ambassador: { bps: number } };
+  applications: { status: string }[];
+}
+
+function LaunchBanner({ nav }: { nav: Nav }) {
+  const [p, setP] = useState<ProgramTeaser | null>(null);
+  const [hidden, setHidden] = useState(() => localStorage.getItem("program-banner-hidden") === "1");
+  useEffect(() => {
+    if (!hidden) call<ProgramTeaser>("program:get").then(setP, () => undefined);
+  }, [hidden]);
+  if (hidden || !p || !p.settings.enabled || p.applications.some((a) => a.status === "PENDING" || a.status === "ACCEPTED")) return null;
+  const pct = (bps: number) => `${(bps / 100).toLocaleString(locale())}${lang() === "fr" ? " %" : "%"}`;
+  const s = p.settings;
+  return (
+    <div className="mb-6 flex items-center gap-4 border-2 border-foreground p-4">
+      <Megaphone className="size-6 shrink-0" aria-hidden />
+      <div className="flex-1 text-sm">
+        <p className="font-semibold">{t("Lancement d'ai_Reveal : rejoignez le programme créateur", "ai_Reveal launch: join the creator program")}</p>
+        <p className="mt-0.5 text-muted-foreground">
+          {s.founder.left > 0
+            ? t(`Créateurs d'IA : commission de ${pct(s.founder.commissionBps)} au lieu de ${pct(s.standardCommissionBps)} (${s.founder.left} places). `, `AI creators: ${pct(s.founder.commissionBps)} commission instead of ${pct(s.standardCommissionBps)} (${s.founder.left} seats). `)
+            : ""}
+          {t(`Influenceurs : ${pct(s.ambassador.bps)} de chaque achat des personnes que vous amenez.`, `Influencers: ${pct(s.ambassador.bps)} of every purchase by people you bring.`)}
+        </p>
+      </div>
+      <Button size="sm" onClick={() => nav.go({ name: "program" })}>{t("Découvrir", "Learn more")}</Button>
+      <button
+        title={t("Masquer", "Hide")}
+        className="opacity-60 hover:opacity-100"
+        onClick={() => {
+          localStorage.setItem("program-banner-hidden", "1");
+          setHidden(true);
+        }}
+      >
+        <X className="size-4" aria-hidden />
+      </button>
     </div>
   );
 }

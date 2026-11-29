@@ -25,11 +25,15 @@ export type SearchParams = z.infer<typeof searchSchema>;
 
 const PAGE_SIZE = 24;
 
+export const founderSelect = { _count: { select: { programApplications: { where: { track: "CREATOR", status: "ACCEPTED" } } } } } as const;
+
+export const isFounderCreator = (c: { user: { _count: { programApplications: number } } }) => c.user._count.programApplications > 0;
+
 export const productCardSelect = {
   id: true, slug: true, name: true, tagline: true, logoUrl: true, type: true, isDemo: true, delivery: true,
   activeVersion: { select: { version: true, manualVerifiedAt: true, package: { select: { status: true, runtime: true, metadata: true } } } },
   salesCount: true, usersCount: true, ratingSum: true, ratingCount: true, favoriteCount: true, publishedAt: true, featuredUntil: true,
-  creator: { select: { handle: true, displayName: true, verified: true, isDemo: true } },
+  creator: { select: { handle: true, displayName: true, verified: true, isDemo: true, user: { select: founderSelect } } },
   category: { select: { slug: true, nameFr: true, nameEn: true } },
   plans: {
     where: { active: true },
@@ -105,7 +109,7 @@ export async function searchProducts(params: SearchParams) {
   if (items !== rows) items = items.slice((params.page - 1) * PAGE_SIZE, params.page * PAGE_SIZE);
 
   return {
-    items: items.map((p) => ({ ...p, verification: verificationOf(p.activeVersion) })),
+    items: items.map((p) => ({ ...p, creator: { ...p.creator, founder: isFounderCreator(p.creator) }, verification: verificationOf(p.activeVersion) })),
     total,
     page: params.page,
     pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
@@ -124,7 +128,7 @@ export async function getProductPage(slug: string, viewerId?: string | null) {
   const product = await db.product.findUnique({
     where: { slug },
     include: {
-      creator: { select: { id: true, userId: true, handle: true, displayName: true, avatarUrl: true, verified: true, bio: true, isDemo: true, payoutWallet: true } },
+      creator: { select: { id: true, userId: true, handle: true, displayName: true, avatarUrl: true, verified: true, bio: true, isDemo: true, payoutWallet: true, user: { select: founderSelect } } },
       category: true,
       media: { orderBy: { sortOrder: "asc" } },
       plans: { where: { active: true }, orderBy: [{ sortOrder: "asc" }, { priceAmount: "asc" }] },

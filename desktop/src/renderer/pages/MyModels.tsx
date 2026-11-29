@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, FileBox, Link2, Pencil, Play, Plus, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { Copy, Pencil, Play, Plus, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import type { Nav } from "../App";
 import type { PersonalModelInfo } from "../../shared/ipc";
 import { bytes, call, copy, ERRORS, errorText, on } from "../lib";
@@ -12,9 +12,6 @@ type Dl = { id: string; done: number; total: number; state: "downloading" | "don
 export function MyModels({ nav }: { nav: Nav }) {
   const toast = useToast();
   const [list, setList] = useState<PersonalModelInfo[]>([]);
-  const [url, setUrl] = useState("");
-  const [sha, setSha] = useState("");
-  const [showUrl, setShowUrl] = useState(false);
   const [downloads, setDownloads] = useState<Record<string, Dl>>({});
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,30 +35,6 @@ export function MyModels({ nav }: { nav: Nav }) {
     };
   }, [load, toast]);
 
-  const addFiles = async () => {
-    setError(null);
-    try {
-      const added = await call<PersonalModelInfo[]>("personal:pickFile");
-      if (added.length) toast(t(`${added.length} modèle(s) ajouté(s).`, `${added.length} model(s) added.`), "success");
-      await load();
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
-  const addUrl = async () => {
-    setError(null);
-    try {
-      if (sha.trim() && !/^[0-9a-fA-F]{64}$/.test(sha.trim())) return setError(t("Empreinte SHA-256 invalide : 64 caractères hexadécimaux.", "Invalid SHA-256: 64 hexadecimal characters."));
-      await call("personal:addUrl", { url: url.trim(), ...(sha.trim() ? { sha256: sha.trim() } : {}) });
-      setUrl("");
-      setSha("");
-      setShowUrl(false);
-      toast(t("Téléchargement lancé : il continue même si vous changez de page.", "Download started: it continues even if you change page."));
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
-
   const active = Object.values(downloads).filter((d) => d.state === "downloading");
 
   return (
@@ -69,29 +42,10 @@ export function MyModels({ nav }: { nav: Nav }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">{t("Mes modèles", "My models")}</h2>
-          <p className="text-xs text-muted-foreground">{t("Vos fichiers GGUF, pour vous seul : rien n'est publié ni envoyé. Glissez un fichier dans la fenêtre pour l'ajouter.", "Your GGUF files, for you only: nothing is published or sent. Drag a file into the window to add it.")}</p>
+          <p className="text-xs text-muted-foreground">{t("Pour vous seul : rien n'est publié ni envoyé.", "Just for you: nothing is published or sent.")}</p>
         </div>
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => void addFiles()}><FileBox className="size-3.5" aria-hidden /> {t("Fichier du PC", "File on this PC")}</Button>
-          <Button size="sm" variant="outline" onClick={() => setShowUrl((v) => !v)}><Link2 className="size-3.5" aria-hidden /> {t("Lien Hugging Face", "Hugging Face link")}</Button>
-        </div>
+        <Button size="sm" variant="outline" onClick={() => nav.go({ name: "add" })}><Plus className="size-3.5" aria-hidden /> {t("Ajouter", "Add")}</Button>
       </div>
-      {showUrl && (
-        <form
-          className="mt-4 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void addUrl();
-          }}
-        >
-          <Input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://huggingface.co/…/resolve/main/modele-Q4_K_M.gguf" className="flex-1 font-mono text-xs" />
-          <Button size="sm" type="submit" disabled={!url.trim()}><Plus className="size-3.5" aria-hidden /> {t("Télécharger", "Download")}</Button>
-        </form>
-      )}
-      {showUrl && (
-        <Input value={sha} onChange={(e) => setSha(e.target.value)} placeholder={t("Empreinte SHA-256 attendue (facultatif, affichée par Hugging Face) : le fichier est refusé s'il diffère", "Expected SHA-256 (optional, shown by Hugging Face): the file is refused if it differs")} className="mt-2 w-full font-mono text-xs" />
-      )}
-      {showUrl && <p className="mt-2 text-xs text-muted-foreground">{t("Lien vers un fichier .gguf en https. Un lien de page Hugging Face (…/blob/…) est converti automatiquement. Comment choisir :", "Link to a .gguf file over https. A Hugging Face page link (…/blob/…) is converted automatically. How to choose:")} <button className="underline underline-offset-2" onClick={() => nav.go({ name: "guide", section: "trouver" })}>{t("guide", "guide")}</button>.</p>}
       {error && <div className="mt-3"><Alert tone="danger">{error}</Alert></div>}
       {active.map((d) => (
         <div key={d.id} className="mt-4 flex items-center gap-3">
@@ -134,7 +88,7 @@ export function MyModels({ nav }: { nav: Nav }) {
                 )}
               </div>
               <Button size="sm" onClick={() => nav.go({ name: "personal", id: m.id, title: m.name })}><Play className="size-3.5" aria-hidden /> {t("Lancer", "Open")}</Button>
-              <Button size="sm" variant="ghost" title={t("Publier ce modèle", "Publish this model")} onClick={() => nav.go({ name: "publish" })}><Upload className="size-3.5" aria-hidden /></Button>
+              <Button size="sm" variant="ghost" title={t("Publier ce modèle", "Publish this model")} onClick={() => nav.go({ name: "publish", source: { kind: "gguf", files: [{ path: m.path, size: m.size, meta: m.meta ?? null }], folder: null, fromArchive: false } })}><Upload className="size-3.5" aria-hidden /></Button>
               <Button size="sm" variant="ghost" title={t("Renommer", "Rename")} onClick={() => setEditing({ id: m.id, name: m.name })}><Pencil className="size-3.5" aria-hidden /></Button>
               <Button
                 size="sm"

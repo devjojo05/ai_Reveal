@@ -20,6 +20,30 @@ export const SETTINGS = {
     schema: z.number().int().min(0).max(180),
     default: 30,
   },
+  "program.enabled": {
+    schema: z.boolean(),
+    default: true,
+  },
+  "program.founder_slots": {
+    schema: z.number().int().min(0).max(10_000),
+    default: 100,
+  },
+  "program.founder_commission_bps": {
+    schema: z.number().int().min(0).max(5000),
+    default: 500,
+  },
+  "program.founder_months": {
+    schema: z.number().int().min(1).max(60),
+    default: 12,
+  },
+  "program.ambassador_bps": {
+    schema: z.number().int().min(0).max(5000),
+    default: 500,
+  },
+  "program.ambassador_months": {
+    schema: z.number().int().min(1).max(60),
+    default: 12,
+  },
   "playground.daily_runs": {
     schema: z.number().int().min(0).max(100),
     default: 5,

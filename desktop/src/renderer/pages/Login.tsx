@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Cpu, ExternalLink, Lock, Server, ShieldCheck, Smartphone, Sparkles, Wallet } from "lucide-react";
+import { Check, Copy, ExternalLink, Server, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import type { AppInfo, UserInfo } from "../../shared/ipc";
 import { call, copy, ERRORS, errorText, on } from "../lib";
 import { Alert, Button, Input } from "../ui";
@@ -89,20 +89,16 @@ export function Login({ info, onDone }: { info: AppInfo; onDone: () => Promise<v
                 ))}
               </span>
             </div>
-            <h1 className="mt-10 text-3xl font-semibold leading-tight tracking-tight">{t("Des IA qui tournent", "AI that runs")}<br />{t("sur votre PC.", "on your PC.")}</h1>
-            <p className="mt-3 text-sm leading-relaxed opacity-80">{t("Choisissez une IA, elle s'installe et répond hors ligne. Vos conversations ne quittent jamais votre machine.", "Pick an AI: it installs and answers offline. Your conversations never leave your machine.")}</p>
+            <h1 className="mt-10 text-3xl font-semibold leading-tight tracking-tight">{t("Vos modèles,", "Your models,")}<br />{t("sur votre PC.", "on your PC.")}</h1>
+            <p className="mt-3 text-sm leading-relaxed opacity-80">{t("Ils s'installent en un clic et marchent hors ligne. Ce que vous écrivez reste chez vous.", "They install in one click and work offline. What you type stays with you.")}</p>
           </div>
-          <ul className="flex flex-col gap-4 text-sm">
+          <ul className="flex flex-col divide-y divide-background/20 border-y border-background/20 text-sm opacity-90">
             {[
-              { icon: Cpu, t: t("Exécution locale", "Runs locally"), d: t("Carte graphique ou processeur, sans serveur.", "Graphics card or processor, no server.") },
-              { icon: ShieldCheck, t: t("IA vérifiées", "Verified AI"), d: t("Chaque modèle est testé et signé par la plateforme.", "Every model is tested and signed by the platform.") },
-              { icon: Lock, t: t("Votre wallet, votre compte", "Your wallet is your account"), d: t("Pas de mot de passe, pas d'e-mail obligatoire.", "No password, no e-mail required.") },
-              { icon: Sparkles, t: t("Vos propres modèles", "Your own models"), d: t("Ajoutez un .gguf ou publiez votre IA en quelques clics.", "Add a .gguf or publish your AI in a few clicks.") },
+              t("Tourne sur votre carte graphique ou votre processeur.", "Runs on your graphics card or processor."),
+              t("Chaque modèle est testé avant d'être mis en ligne.", "Every model is tested before going live."),
+              t("Votre wallet sert de compte. Pas de mot de passe.", "Your wallet is your account. No password."),
             ].map((x) => (
-              <li key={x.t} className="flex gap-3">
-                <x.icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span><span className="font-medium">{x.t}</span><span className="block text-xs opacity-70">{x.d}</span></span>
-              </li>
+              <li key={x} className="py-3">{x}</li>
             ))}
           </ul>
         </div>

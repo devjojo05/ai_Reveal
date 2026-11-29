@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, Star, Users } from "lucide-react";
+import { Award, BadgeCheck, Star, Users } from "lucide-react";
 import type { Dictionary, Locale } from "@/i18n";
 import { format } from "@/i18n";
 import type { ProductCard as Card } from "@/server/catalog/catalog";
@@ -42,6 +42,7 @@ export function ProductCardView({ p, t, locale }: { p: Card; t: Dictionary; loca
           <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
             @{p.creator.handle}
             {p.creator.verified && <BadgeCheck className="size-3.5" aria-label={t.store.verified} />}
+            {p.creator.user._count.programApplications > 0 && <Award className="size-3.5" aria-label={t.store.founder} />}
           </p>
         </div>
       </div>

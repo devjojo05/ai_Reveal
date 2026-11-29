@@ -4,6 +4,7 @@ import { audit } from "../audit";
 import { getSetting } from "../settings";
 import { emitEvent } from "../developers/events";
 import { computeSplit, isCurrency } from "@/lib/money";
+import { commissionFor, platformAffiliateBpsFor } from "../program/program";
 import { addDays, addInterval, isCrypto, priceOrder, PricingError } from "@/lib/pricing";
 import { accounts, post, type Tx } from "./ledger";
 import { issueInvoice } from "./invoices";
@@ -129,7 +130,7 @@ export async function createOrder(buyerId: string, input: CreateOrderInput): Pro
       discountCodeId: discount?.id,
       referrerId,
       provider,
-      commissionBps: await getSetting("commission.standard_bps"),
+      commissionBps: await commissionFor(plan.product.creator.userId),
       isRenewal: Boolean(input.renewSubscriptionId),
       expiresAt: provider === "FREE" ? null : new Date(Date.now() + ORDER_TTL.SOLANA),
     },
@@ -166,9 +167,7 @@ export async function fulfillOrder(orderId: string, payment: PaymentConfirmation
       const paymentFee = payment.paymentFee ?? 0n;
       const networkFee = payment.networkFee ?? 0n;
       const holdDays = await getSetting("affiliate.hold_days");
-      const platformAffBps = order.referrerId
-        ? Math.min(await getSetting("affiliate.platform_bps"), order.commissionBps)
-        : 0;
+      const platformAffBps = order.referrerId ? await platformAffiliateBpsFor(order.referrerId, order.commissionBps, order.createdAt) : 0;
       const creatorAffBps = order.referrerId && order.creator.affiliateEnabled ? order.creator.affiliateBps : 0;
 
       let split = computeSplit({

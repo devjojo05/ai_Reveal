@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Award, ShieldCheck } from "lucide-react";
 import { t } from "./i18n";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -121,6 +121,14 @@ export function VerificationBadge({ level }: { level: "auto" | "manual" | null |
     >
       <ShieldCheck className="size-3.5" aria-hidden />
       {manual ? t("Vérifiée par l'équipe", "Verified by the team") : t("Vérifiée automatiquement", "Verified automatically")}
+    </span>
+  );
+}
+
+export function FounderBadge() {
+  return (
+    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap border border-foreground px-2 text-xs font-medium" title={t("Parmi les premiers créateurs d'ai_Reveal", "Among ai_Reveal's first creators")}>
+      <Award className="size-3" aria-hidden /> {t("Créateur fondateur", "Founding creator")}
     </span>
   );
 }

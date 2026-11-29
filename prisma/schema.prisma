@@ -43,32 +43,33 @@ model User {
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
-  roles             UserRole[]            @relation("UserRoles")
-  rolesGiven        UserRole[]            @relation("RoleGrantedBy")
-  sessions          Session[]
-  tokens            AuthToken[]
-  auditLogs         AuditLog[]
-  oauthAccounts     OAuthAccount[]
-  creator           CreatorProfile?
-  reviews           Review[]
-  favorites         Favorite[]
-  views             ViewHistory[]
-  orders            Order[]               @relation("BuyerOrders")
-  subscriptions     Subscription[]
-  entitlements      Entitlement[]
-  usageEvents       UsageEvent[]
-  apiKeys           ApiKey[]
-  devices           Device[]
-  webhooks          WebhookEndpoint[]
-  wallets           WalletLink[]
-  referralCode      ReferralCode?
-  referredBy        Referral?             @relation("Referred")
-  referrals         Referral[]            @relation("Referrer")
-  affiliateEarnings AffiliateCommission[]
-  reports           Report[]              @relation("Reporter")
-  disputes          Dispute[]             @relation("DisputeOpener")
-  invoices          Invoice[]
-  uploads           Upload[]
+  roles               UserRole[]            @relation("UserRoles")
+  rolesGiven          UserRole[]            @relation("RoleGrantedBy")
+  sessions            Session[]
+  tokens              AuthToken[]
+  auditLogs           AuditLog[]
+  oauthAccounts       OAuthAccount[]
+  creator             CreatorProfile?
+  reviews             Review[]
+  favorites           Favorite[]
+  views               ViewHistory[]
+  orders              Order[]               @relation("BuyerOrders")
+  subscriptions       Subscription[]
+  entitlements        Entitlement[]
+  usageEvents         UsageEvent[]
+  apiKeys             ApiKey[]
+  devices             Device[]
+  webhooks            WebhookEndpoint[]
+  wallets             WalletLink[]
+  referralCode        ReferralCode?
+  referredBy          Referral?             @relation("Referred")
+  referrals           Referral[]            @relation("Referrer")
+  affiliateEarnings   AffiliateCommission[]
+  programApplications ProgramApplication[]
+  reports             Report[]              @relation("Reporter")
+  disputes            Dispute[]             @relation("DisputeOpener")
+  invoices            Invoice[]
+  uploads             Upload[]
 }
 
 model UserRole {
@@ -871,6 +872,40 @@ model Referral {
 
   referrer User @relation("Referrer", fields: [referrerId], references: [id], onDelete: Cascade)
   referred User @relation("Referred", fields: [referredUserId], references: [id], onDelete: Cascade)
+}
+
+enum ProgramTrack {
+  CREATOR
+  AMBASSADOR
+}
+
+enum ProgramStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+model ProgramApplication {
+  id            String        @id @default(cuid())
+  userId        String
+  track         ProgramTrack
+  status        ProgramStatus @default(PENDING)
+  links         String[]
+  audience      Int?
+  languages     String[]
+  message       String
+  reviewNote    String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  benefitsUntil DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, track])
+  @@index([track, status, createdAt])
 }
 
 enum CommissionStatus {

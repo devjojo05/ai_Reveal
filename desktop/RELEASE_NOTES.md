@@ -1,5 +1,5 @@
-- Version anglaise de l'app (Réglages → Langue).
-- Mises à jour proposées automatiquement, vérifiées (signature et empreinte).
-- « Mes modèles » : vos propres fichiers .gguf, par glisser-déposer ou lien Hugging Face.
-- Publication simplifiée, lecture automatique du fichier GGUF, essai avant publication.
-- Sécurité : centre de sécurité et effacement complet des données de ce PC.
+- Nouvel onglet Ajouter : glissez un fichier, un dossier, une archive .zip ou collez un lien Hugging Face, l'app reconnaît le modèle.
+- Programme créateur : créateurs fondateurs (commission réduite) et ambassadeurs (code et lien personnels).
+- Page « Devenir créateur » en 5 étapes, sans ligne de commande.
+- Publier plus simple : on choisit d'abord ce qu'on publie.
+- Textes plus clairs dans toute l'app.

@@ -46,6 +46,15 @@ export const CHANNELS = [
   "personal:start",
   "studio:pickProject",
   "studio:publishProject",
+  "program:get",
+  "program:apply",
+  "program:withdraw",
+  "program:code",
+  "program:redeem",
+  "add:pick",
+  "add:detect",
+  "add:hfList",
+  "add:hfDownload",
 ] as const;
 export type Channel = (typeof CHANNELS)[number];
 
@@ -195,6 +204,17 @@ export interface ModelMeta {
   license: string | null;
   hasChatTemplate: boolean;
 }
+
+export type Unsupported = "safetensors" | "pytorch" | "onnx" | "split" | "mmproj" | "not_gguf" | "empty" | "unknown" | "archive_invalid" | "archive_too_large";
+
+export type Source =
+  | { kind: "gguf"; files: { path: string; size: number; meta: ModelMeta | null }[]; folder: string | null; fromArchive: boolean }
+  | { kind: "project"; folder: string; fromArchive: boolean }
+  | { kind: "web"; folder: string; entry: string; files: number; size: number; assets: string[]; fromArchive: boolean }
+  | { kind: "unsupported"; path: string; reason: Unsupported; name: string };
+
+export interface HfFile { path: string; size: number; sha256: string | null; kind: "model" | "split" | "mmproj" }
+export interface HfListing { repo: string; revision: string; file: string | null; files: HfFile[] }
 
 export interface DroppedFile {
   path: string;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Cpu, ExternalLink, HardDrive, MemoryStick, MessageSquare, ShieldCheck, Smartphone } from "lucide-react";
 import type { Nav } from "../App";
 import { bytes, call, errorText, money, num, serverAsset } from "../lib";
-import { Alert, Badge, Button, Card, Logo, VerificationBadge } from "../ui";
+import { Alert, Badge, Button, Card, FounderBadge, Logo, VerificationBadge } from "../ui";
 import type { ModelCard } from "../../shared/ipc";
 import { t } from "../i18n";
 
@@ -14,7 +14,7 @@ interface ProductPage {
   logoUrl: string | null;
   type: string;
   features: string[];
-  creator: { displayName: string; handle: string; verified: boolean };
+  creator: { displayName: string; handle: string; verified: boolean; founder?: boolean };
   plans: { id: string; name: string; kind: string; priceAmount: string; currency: string; interval: string | null; licenseDays: number | null; features: string[] }[];
   activeVersion: { version: string } | null;
   verification: "auto" | "manual" | null;
@@ -112,6 +112,7 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
           <p className="mt-1 text-muted-foreground">{p.tagline}</p>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <VerificationBadge level={p.verification} />
+            {p.creator.founder && <FounderBadge />}
             <span>{t("par", "by")} {p.creator.displayName} · version {p.activeVersion?.version ?? "—"} · {p.type}</span>
           </p>
         </div>
@@ -144,13 +145,13 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
                 {req?.minVramGb != null && (
                   <>
                     <dt className="flex items-center gap-2 text-muted-foreground"><MemoryStick className="size-4" aria-hidden /> {t("Mémoire vidéo", "Video memory")}</dt>
-                    <dd>{req.minVramGb} {t("Go conseillés · votre PC :", "GB recommended · your PC:")} {vram != null ? num(vram) : "?"} {t("Go", "GB")} {vramOk ? "✓" : t("— insuffisant", "— not enough")}</dd>
+                    <dd>{req.minVramGb} {t("Go conseillés · votre PC :", "GB recommended · your PC:")} {vram != null ? num(vram) : "?"} {t("Go", "GB")} {vramOk ? "✓" : t("(insuffisant)", "(not enough)")}</dd>
                   </>
                 )}
                 {req?.minRamGb != null && (
                   <>
                     <dt className="text-muted-foreground">{t("Mémoire vive", "Memory")}</dt>
-                    <dd>{req.minRamGb} {t("Go conseillés · votre PC :", "GB recommended · your PC:")} {num(nav.info.ramGb)} {t("Go", "GB")} {ramOk ? "✓" : t("— insuffisant", "— not enough")}</dd>
+                    <dd>{req.minRamGb} {t("Go conseillés · votre PC :", "GB recommended · your PC:")} {num(nav.info.ramGb)} {t("Go", "GB")} {ramOk ? "✓" : t("(insuffisant)", "(not enough)")}</dd>
                   </>
                 )}
               </dl>
