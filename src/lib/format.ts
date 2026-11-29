@@ -35,3 +35,9 @@ export const ratingOf = (p: { ratingSum: number; ratingCount: number }) => (p.ra
 export function compact(n: number, locale: Locale) {
   return new Intl.NumberFormat(intlLocale(locale), { notation: n >= 10_000 ? "compact" : "standard" }).format(n);
 }
+
+export function bytesFmt(n: number): string {
+  if (n >= 2 ** 30) return `${(n / 2 ** 30).toFixed(1)} GB`;
+  if (n >= 2 ** 20) return `${Math.round(n / 2 ** 20)} MB`;
+  return `${Math.max(1, Math.round(n / 1024))} KB`;
+}

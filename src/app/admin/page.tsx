@@ -1,5 +1,7 @@
 import { requirePermission } from "@/server/auth/current";
 import { getAllSettings } from "@/server/settings";
+import { todo } from "@/server/admin/insights";
+import Link from "next/link";
 import { platformStats } from "@/server/admin/admin";
 import { smtpConfigured } from "@/server/env";
 import { solanaConfig, solanaConfigured } from "@/server/payments/solana";
@@ -15,6 +17,19 @@ import { SettingsForm } from "./settings-form";
 export default async function AdminPage() {
   const user = await requirePermission("admin.access", "/admin");
   const [{ t, locale }, settings, s, worker] = await Promise.all([getDictionary(), getAllSettings(), platformStats(30), workerStatus()]);
+  const work = await todo();
+  const L = (fr: string, en: string) => (locale === "en" ? en : fr);
+  const tasks = [
+    [work.packages, L("versions d'IA à décider", "AI versions to decide"), "/admin/packages"],
+    [work.products, L("produits à valider", "products to approve"), "/admin/products"],
+    [work.program, L("candidatures au programme", "program applications"), "/admin/program"],
+    [work.payouts, L("retraits à verser", "payouts to send"), "/admin/payouts"],
+    [work.commissions, L("commissions d'affiliation à verser", "affiliate commissions to pay"), "/admin/affiliate"],
+    [work.reports, L("signalements", "reports"), "/admin/moderation"],
+    [work.disputes, L("litiges", "disputes"), "/admin/moderation"],
+    [work.stuck, L("produits bloqués sans version (envoi interrompu)", "products stuck without a version (upload stopped)"), "/admin/products"],
+  ] as const;
+  const open = tasks.filter(([n]) => n > 0);
   const A = t.adminx;
   const canWrite = hasPermission(user.roles, "admin.settings.write");
   const commission = s.platformAccounts.filter((a) => a.code.startsWith("platform:commission:"));
@@ -34,6 +49,23 @@ export default async function AdminPage() {
   return (
     <div>
       <PageHeader title={t.admin.title} badge={<Badge variant={s.ledgerBalanced ? "success" : "danger"}>{s.ledgerBalanced ? A.ledgerOk : A.ledgerKo}</Badge>} />
+      <Section title={L("À traiter maintenant", "To do now")}>
+        {open.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{L("Rien à traiter. Tout est à jour.", "Nothing to do. Everything is up to date.")}</p>
+        ) : (
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {open.map(([n, label, href]) => (
+              <li key={label}>
+                <Link href={href} className="flex items-center gap-3 rounded-md border border-foreground px-3 py-2 text-sm hover:bg-muted">
+                  <span className="text-xl font-semibold tabular-nums">{n}</span>
+                  <span>{label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
       <StatGrid>
         <Stat label={A.users} value={s.users} hint={`${A.creators} : ${s.creators}`} />
         <Stat label={A.pending} value={s.pending} tone={s.pending ? "danger" : undefined} />

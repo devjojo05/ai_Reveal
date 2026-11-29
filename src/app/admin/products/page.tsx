@@ -24,7 +24,7 @@ export default async function AdminProducts() {
             {pending.map((p) => (
               <li key={p.id} className="flex flex-col gap-2 py-4 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
-                  <Link href={`/p/${p.slug}`} className="font-medium hover:underline">{p.name}</Link>
+                  <Link href={`/admin/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
                   <p className="text-xs text-muted-foreground">@{p.creator.handle} · {t.market.types[p.type]} · {p.plans.length} {S.plans.toLowerCase()} · {p.activeVersion?.connector?.kind ?? "—"} {p.activeVersion?.connector?.baseUrl ?? ""}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.tagline}</p>
                   {(p.reviewChecks as { name: string; status: string; detail: string }[]).length > 0 && (
@@ -50,7 +50,7 @@ export default async function AdminProducts() {
         <Table head={[S.name, S.statuses.PUBLISHED, t.studio.sales, t.dash.date, ""]} minWidth={760}>
           {all.map((p) => (
             <tr key={p.id}>
-              <td><Link href={`/p/${p.slug}`} className="hover:underline">{p.name}</Link> <span className="text-xs text-muted-foreground">@{p.creator.handle}</span> {p.isDemo && <Badge variant="warning">{t.market.demo}</Badge>}</td>
+              <td><Link href={`/admin/products/${p.id}`} className="hover:underline">{p.name}</Link> <span className="text-xs text-muted-foreground">@{p.creator.handle}</span> {p.isDemo && <Badge variant="warning">{t.market.demo}</Badge>}</td>
               <td><Badge variant={p.status === "PUBLISHED" ? "success" : "outline"}>{S.statuses[p.status]}</Badge></td>
               <td className="tabular-nums">{p.salesCount}</td>
               <td className="text-muted-foreground">{dateFmt(p.updatedAt, locale, "short")}</td>
@@ -60,6 +60,7 @@ export default async function AdminProducts() {
                   {p.status === "PUBLISHED" && (p.featuredUntil && p.featuredUntil > new Date()
                     ? <ActionButton endpoint={`/api/v1/admin/products/${p.id}`} body={{ decision: "unfeature" }} label={A.unfeature} variant="ghost" />
                     : <ActionButton endpoint={`/api/v1/admin/products/${p.id}`} body={{ decision: "feature" }} label={A.feature} variant="ghost" />)}
+                  {p.status === "SUSPENDED" && <ActionButton endpoint={`/api/v1/admin/products/${p.id}`} body={{ decision: "reinstate" }} label={locale === "en" ? "Put back online" : "Remettre en ligne"} variant="ghost" />}
                   {p.status === "SUSPENDED" && <ActionButton endpoint={`/api/v1/admin/products/${p.id}`} body={{ decision: "reject" }} prompt={{ key: "reason", label: A.reason }} label={A.reject} variant="ghost" />}
                 </div>
               </td>

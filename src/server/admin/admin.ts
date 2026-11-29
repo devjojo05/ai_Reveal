@@ -53,7 +53,7 @@ export async function setRole(actorId: string, userId: string, role: Role, grant
   await audit({ action: grant ? "admin.role_granted" : "admin.role_revoked", actorId, targetType: "user", targetId: userId, metadata: { role } });
 }
 
-export async function moderateProduct(actorId: string, productId: string, decision: "approve" | "reject" | "suspend" | "feature" | "unfeature", reason?: string) {
+export async function moderateProduct(actorId: string, productId: string, decision: "approve" | "reject" | "suspend" | "reinstate" | "feature" | "unfeature", reason?: string) {
   const product = await db.product.findUnique({ where: { id: productId }, include: { creator: true } });
   if (!product) throw new AdminError("product_not_found", 404);
   let data: Prisma.ProductUpdateInput;
@@ -70,6 +70,11 @@ export async function moderateProduct(actorId: string, productId: string, decisi
     case "suspend":
       if (!reason) throw new AdminError("reason_required");
       data = { status: "SUSPENDED", rejectionReason: reason };
+      break;
+    case "reinstate":
+      if (product.status !== "SUSPENDED") throw new AdminError("not_suspended", 409);
+      if (product.delivery === "LOCAL" && !product.activeVersionId) throw new AdminError("package_not_approved", 409);
+      data = { status: "PUBLISHED", publishedAt: product.publishedAt ?? new Date(), rejectionReason: null };
       break;
     case "feature":
       data = { featuredUntil: addDays(new Date(), 30) };

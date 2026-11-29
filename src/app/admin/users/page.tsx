@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { listUsers } from "@/server/admin/admin";
 import { requirePermission } from "@/server/auth/current";
 import { getDictionary } from "@/i18n/server";
@@ -24,7 +25,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
         {users.map((u) => (
           <tr key={u.id}>
             <td className="break-all"><span className="font-mono text-xs">{u.wallets[0]?.address ?? "—"}</span>{u.email && <span className="block text-xs text-muted-foreground">{u.email}</span>}{u.creator && <span className="ml-1 text-xs text-muted-foreground">@{u.creator.handle}</span>}</td>
-            <td>{u.displayName}</td>
+            <td><Link href={`/admin/users/${u.id}`} className="font-medium hover:underline">{u.displayName}</Link></td>
             <td>
               <div className="flex flex-wrap gap-1">
                 {u.roles.map((r) => <Badge key={r.role} variant="outline" className="font-mono">{r.role}</Badge>)}
