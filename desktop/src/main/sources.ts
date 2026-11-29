@@ -4,6 +4,7 @@ import { mkdir, open, readdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { readMeta } from "./personal";
+import { analyzeProject, looksLikeProject } from "./projects";
 import type { HfFile, Source, Unsupported } from "../shared/ipc";
 import * as store from "./store";
 
@@ -88,6 +89,13 @@ export async function detectFolder(folder: string, fromArchive = false): Promise
   if (entry) {
     const assets = [...new Set(all.map((f) => path.extname(f.rel).toLowerCase()).filter((x) => [".onnx", ".wasm", ".bin", ".json", ".tflite", ".safetensors"].includes(x)))];
     return { kind: "web", folder, entry, files: all.length, size: all.reduce((n, f) => n + f.size, 0), assets, fromArchive };
+  }
+  if (looksLikeProject(all)) {
+    try {
+      return await analyzeProject(folder, fromArchive);
+    } catch {
+      return { kind: "unsupported", path: folder, reason: "unknown", name: path.basename(folder) };
+    }
   }
   const name = await hfName(folder);
   if (all.some((f) => /\.safetensors$/i.test(f.rel))) return { kind: "unsupported", path: folder, reason: "safetensors", name };
@@ -226,7 +234,7 @@ async function extractArchive(file: string): Promise<Source> {
   const top = (await readdir(dest)).filter((n) => !n.startsWith(".") && n !== "__MACOSX");
   if (top.length === 1 && (await stat(path.join(dest, top[0]!))).isDirectory()) root = path.join(dest, top[0]!);
   const d = await detectFolder(root, true);
-  if (d.kind === "unsupported") await rm(dest, { recursive: true, force: true });
+  if (d.kind === "unsupported" || (d.kind === "convert" && (d.plan.problem || d.plan.repo))) await rm(dest, { recursive: true, force: true });
   return d.kind === "unsupported" ? { ...d, path: file } : d;
 }
 

@@ -60,15 +60,34 @@ export function runUi(config: LlamaConfig): RunUi {
   };
 }
 
+function promptFormat(model: LlamaModel): { before: string; after: string } | null {
+  const meta = model.fileInfo.metadata as unknown as { aireveal?: { prompt?: { before?: unknown; after?: unknown } } };
+  const p = meta.aireveal?.prompt;
+  if (typeof p?.before !== "string" || typeof p.after !== "string") return null;
+  return { before: p.before.slice(0, 200).replace(/[{}]/g, ""), after: p.after.slice(0, 200).replace(/[{}]/g, "") };
+}
+
+async function makeChat(model: LlamaModel, sequence: LlamaContextSequence, systemPrompt: string | undefined) {
+  const { LlamaChatSession, TemplateChatWrapper } = await import("node-llama-cpp");
+  const format = promptFormat(model);
+  if (!format) return new LlamaChatSession({ contextSequence: sequence, systemPrompt });
+  const chatWrapper = new TemplateChatWrapper({
+    template: "{{history}}{{completion}}\n",
+    historyTemplate: { system: "{{message}}\n\n", user: `${format.before}{{message}}${format.after}` as `${string}{{message}}${string}`, model: "{{message}}\n" },
+  });
+  const chat = new LlamaChatSession({ contextSequence: sequence, chatWrapper, systemPrompt: systemPrompt ?? "" });
+  if (!systemPrompt) chat.setChatHistory([]);
+  return chat;
+}
+
 export async function openLlama(sessionId: string, modelPath: string, config: LlamaConfig) {
-  const { LlamaChatSession } = await import("node-llama-cpp");
   const l = await llama();
   const model = await l.loadModel({ modelPath });
   try {
     const context = await model.createContext({ contextSize: config.contextSize ? { max: config.contextSize } : undefined });
     const sequence = context.getSequence();
     const first = config.presets?.[0];
-    const chat = new LlamaChatSession({ contextSequence: sequence, systemPrompt: first?.systemPrompt ?? config.systemPrompt });
+    const chat = await makeChat(model, sequence, first?.systemPrompt ?? config.systemPrompt);
     const grammar = config.jsonSchema ? ((await l.createGrammarForJsonSchema(config.jsonSchema as never)) as unknown as LlamaJsonSchemaGrammar<never>) : undefined;
     sessions.set(sessionId, { model, context, sequence, chat, grammar, abort: null, config, presetTemperature: first?.temperature });
     return { contextSize: context.contextSize, gpuLayers: model.gpuLayers };
@@ -126,7 +145,6 @@ export async function promptLlama(sessionId: string, text: string, onToken: (t: 
 }
 
 export async function resetLlama(sessionId: string, opts: { presetId?: string; systemPrompt?: string }) {
-  const { LlamaChatSession } = await import("node-llama-cpp");
   const s = sessions.get(sessionId);
   if (!s) throw new Error("session_closed");
   s.abort?.abort();
@@ -135,7 +153,7 @@ export async function resetLlama(sessionId: string, opts: { presetId?: string; s
   const custom = opts.systemPrompt !== undefined && s.config.userAdjustable?.includes("systemPrompt") ? opts.systemPrompt.slice(0, 20_000) : undefined;
   s.chat.dispose({ disposeSequence: false });
   await s.sequence.clearHistory();
-  s.chat = new LlamaChatSession({ contextSequence: s.sequence, systemPrompt: custom ?? preset?.systemPrompt ?? s.config.systemPrompt });
+  s.chat = await makeChat(s.model, s.sequence, custom ?? preset?.systemPrompt ?? s.config.systemPrompt);
   s.presetTemperature = preset?.temperature;
   return { ok: true };
 }

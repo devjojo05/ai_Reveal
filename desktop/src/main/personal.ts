@@ -13,7 +13,7 @@ export interface PersonalModel {
   path: string;
   size: number;
   addedAt: string;
-  source: "file" | "url";
+  source: "file" | "url" | "converted";
   url?: string;
   sha256?: string;
   meta?: ModelMeta;
@@ -65,6 +65,13 @@ export async function addPersonalFile(file: string, name?: string): Promise<Pers
   const meta = await readMeta(abs).catch(() => undefined);
   const m: PersonalModel = { id: randomUUID(), name: (name || path.basename(abs, path.extname(abs))).slice(0, 80), path: abs, size: info.size, addedAt: new Date().toISOString(), source: "file", meta };
   save([...listPersonal(), m]);
+  return m;
+}
+
+export async function addGeneratedModel(file: string, name: string, meta: ModelMeta | undefined, url?: string): Promise<PersonalModel> {
+  const abs = path.resolve(file);
+  const m: PersonalModel = { id: randomUUID(), name: name.slice(0, 80), path: abs, size: (await stat(abs)).size, addedAt: new Date().toISOString(), source: "converted", url, meta };
+  save([...listPersonal().filter((x) => x.path !== abs), m]);
   return m;
 }
 
@@ -134,7 +141,7 @@ export async function removePersonal(id: string) {
   const m = listPersonal().find((x) => x.id === id);
   if (!m) return;
   const abs = path.resolve(m.path);
-  if ((m.source === "url" && abs.startsWith(personalDir() + path.sep)) || abs.startsWith(path.join(store.modelsDir(), "imports") + path.sep)) await rm(m.path, { force: true });
+  if ((m.source !== "file" && abs.startsWith(personalDir() + path.sep)) || abs.startsWith(path.join(store.modelsDir(), "imports") + path.sep)) await rm(m.path, { force: true });
   save(listPersonal().filter((x) => x.id !== id));
 }
 

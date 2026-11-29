@@ -1,6 +1,9 @@
 export const appFr = {
   nav2: { marketplace: "Marketplace", studio: "Studio", developers: "Développeurs", account: "Mon compte" },
   wallet: {
+    connectedAs: "Connecté : {account}",
+    useAnother: "Utiliser un autre wallet",
+    changeWallet: "Changer de wallet",
     fromApp: "Connexion de l'application de bureau : après la signature, vérifiez le code affiché dans l'app puis autorisez-la.",
     noWallet: "Pas encore de wallet ? Installez Phantom ou Solflare (gratuit), puis revenez sur cette page.",
     networkError: "Serveur injoignable : vérifiez votre connexion et réessayez.",

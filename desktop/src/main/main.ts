@@ -23,6 +23,7 @@ import { deploy } from "../../../cli/src/deploy";
 import { closeAllWeb, closeWeb, openWeb, runWeb } from "./engine-web";
 import { publish } from "./publish";
 import { detectPaths, hfFiles, hfResolveUrl, wipeImports } from "./sources";
+import { cancelPrepare, planForRepo, prepare } from "./projects";
 import type { Source } from "../shared/ipc";
 import { assertSecureUrl, hardenProcess, hardenSessions, isOpenableUrl, rendererCsp } from "./hardening";
 
@@ -297,7 +298,13 @@ handle("add:detect", z.object({ paths: z.array(z.string().max(1000)).min(1).max(
   if (abs.some((p) => !droppedPaths.has(p))) throw new Error("path_not_picked");
   return register(await detectPaths(abs));
 });
-handle("add:hfList", z.object({ url: z.string().max(2000) }), async ({ url }) => hfFiles(url));
+handle("add:hfList", z.object({ url: z.string().max(2000) }), async ({ url }) => {
+  const listing = await hfFiles(url);
+  if (!listing.files.some((f) => f.kind === "model")) return { ...listing, plan: await planForRepo(listing.repo) };
+  return listing;
+});
+handle("add:prepare", z.object({ id: z.string().uuid() }), async ({ id }) => register(await prepare(id, (p) => send("prepare:progress", p))));
+handle("add:cancelPrepare", z.object({ id: z.string().uuid() }), async ({ id }) => (cancelPrepare(id), { ok: true }));
 handle(
   "add:hfDownload",
   z.object({ repo: z.string().regex(/^[\w.-]{1,96}\/[\w.-]{1,96}$/), revision: z.string().regex(/^[\w.-]{1,96}$/), file: z.string().max(500).regex(/\.gguf$/i), sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable() }),

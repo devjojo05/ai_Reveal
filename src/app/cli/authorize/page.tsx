@@ -6,6 +6,7 @@ import { Container } from "@/components/ui/kit";
 import { Alert, Field, Input } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { CliDecision } from "./decision";
+import { SwitchAccount } from "@/components/auth/switch-account";
 
 export const metadata = { title: "CLI" };
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export default async function CliAuthorizePage({ searchParams }: { searchParams:
   const { code: rawCode } = await searchParams;
   const code = typeof rawCode === "string" ? normalizeUserCode(rawCode).slice(0, 9) : "";
   const here = code ? `/cli/authorize?code=${encodeURIComponent(code)}` : "/cli/authorize";
-  await requireUser(here);
+  const user = await requireUser(here);
   const elevated = (await getCurrentSession())?.session.elevated ?? false;
   const { t, locale } = await getDictionary();
   const C = t.cli;
@@ -30,6 +31,7 @@ export default async function CliAuthorizePage({ searchParams }: { searchParams:
           </span>
           <h1 className="text-xl font-semibold tracking-tight">{C.title}</h1>
         </div>
+        <SwitchAccount next={here} wallet={user.wallet} name={user.displayName} />
 
         {!request ? (
           <>

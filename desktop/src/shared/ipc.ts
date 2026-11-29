@@ -55,10 +55,12 @@ export const CHANNELS = [
   "add:detect",
   "add:hfList",
   "add:hfDownload",
+  "add:prepare",
+  "add:cancelPrepare",
 ] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-export const EVENTS = ["auth:done", "download:progress", "run:status", "run:token", "publish:event", "library:changed", "personal:progress", "update:progress"] as const;
+export const EVENTS = ["auth:done", "download:progress", "run:status", "run:token", "publish:event", "library:changed", "personal:progress", "update:progress", "prepare:progress"] as const;
 export type AppEvent = (typeof EVENTS)[number];
 
 export interface UserInfo {
@@ -190,7 +192,7 @@ export interface PersonalModelInfo {
   path: string;
   size: number;
   addedAt: string;
-  source: "file" | "url";
+  source: "file" | "url" | "converted";
   url?: string;
   sha256?: string;
   meta?: ModelMeta;
@@ -207,14 +209,32 @@ export interface ModelMeta {
 
 export type Unsupported = "safetensors" | "pytorch" | "onnx" | "split" | "mmproj" | "not_gguf" | "empty" | "unknown" | "archive_invalid" | "archive_too_large";
 
+export interface Generation { temperature?: number; topP?: number; topK?: number; repeatPenalty?: number; maxTokens?: number }
+export interface Prefill { name: string; description: string | null; license: string | null; generation: Generation }
+export interface ConvertPlan {
+  id: string;
+  name: string;
+  folder: string | null;
+  prefill: Prefill;
+  fromArchive: boolean;
+  mode: "convert" | "gguf";
+  repo: string | null;
+  tokenizerRepo: string | null;
+  arch: string | null;
+  sizeBytes: number | null;
+  problem: null | "arch" | "tokenizer" | "weights" | "not_found" | "gated" | "network";
+  alternatives: string[];
+}
+
 export type Source =
-  | { kind: "gguf"; files: { path: string; size: number; meta: ModelMeta | null }[]; folder: string | null; fromArchive: boolean }
+  | { kind: "gguf"; files: { path: string; size: number; meta: ModelMeta | null }[]; folder: string | null; fromArchive: boolean; prefill?: Prefill }
+  | { kind: "convert"; plan: ConvertPlan }
   | { kind: "project"; folder: string; fromArchive: boolean }
   | { kind: "web"; folder: string; entry: string; files: number; size: number; assets: string[]; fromArchive: boolean }
   | { kind: "unsupported"; path: string; reason: Unsupported; name: string };
 
 export interface HfFile { path: string; size: number; sha256: string | null; kind: "model" | "split" | "mmproj" }
-export interface HfListing { repo: string; revision: string; file: string | null; files: HfFile[] }
+export interface HfListing { repo: string; revision: string; file: string | null; files: HfFile[]; plan?: ConvertPlan | null }
 
 export interface DroppedFile {
   path: string;

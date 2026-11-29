@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import bs58 from "bs58";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { WalletButton } from "@/components/solana/wallet-button";
 import { useI18n } from "@/i18n/client";
 import { format } from "@/i18n";
@@ -14,11 +15,19 @@ import { safeNext } from "@/lib/safe-next";
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
-export function WalletLogin({ next }: { next?: string }) {
+export function WalletLogin({ next, switching = false }: { next?: string; switching?: boolean }) {
   const { t } = useI18n();
   const W = t.wallet;
   const router = useRouter();
-  const { publicKey, signMessage, connected } = useWallet();
+  const { publicKey, signMessage, connected, disconnect } = useWallet();
+  const { setVisible } = useWalletModal();
+  const switched = useRef(false);
+  useEffect(() => {
+    if (switching && connected && !switched.current) {
+      switched.current = true;
+      void disconnect().then(() => setVisible(true));
+    }
+  }, [switching, connected, disconnect, setVisible]);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const address = publicKey?.toBase58();
@@ -64,6 +73,11 @@ export function WalletLogin({ next }: { next?: string }) {
               <Button onClick={signIn} disabled={pending} size="lg">
                 {pending ? W.signing : format(W.signIn, { address: short(address) })}
               </Button>
+            )}
+            {address && (
+              <button type="button" className="self-start text-xs underline underline-offset-4" onClick={() => void disconnect().then(() => setVisible(true))}>
+                {W.changeWallet}
+              </button>
             )}
           </div>
         </li>

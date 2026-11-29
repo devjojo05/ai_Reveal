@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { FileUp, FolderUp, Link2, Play, Upload, X } from "lucide-react";
+import { FileUp, FolderUp, Link2, Play, Upload, Wand2, X } from "lucide-react";
 import type { Nav } from "../App";
-import type { AppInfo, HfFile, HfListing, PersonalModelInfo, Source, Unsupported } from "../../shared/ipc";
+import type { AppInfo, ConvertPlan, HfFile, HfListing, PersonalModelInfo, Source, Unsupported } from "../../shared/ipc";
 import { bytes, call, ERRORS, errorText, on } from "../lib";
 import { Alert, Badge, Button, Card, Input, PageTitle, Progress } from "../ui";
 import { useToast } from "../toast";
@@ -83,9 +83,9 @@ export function SourceSummary({ source }: { source: Source }) {
   return null;
 }
 
-export function Add({ nav, paths }: { nav: Nav; paths?: string[] }) {
+export function Add({ nav, paths, initial }: { nav: Nav; paths?: string[]; initial?: Source }) {
   const toast = useToast();
-  const [source, setSource] = useState<Source | null>(null);
+  const [source, setSource] = useState<Source | null>(initial ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [url, setUrl] = useState("");
@@ -130,14 +130,17 @@ export function Add({ nav, paths }: { nav: Nav; paths?: string[] }) {
     }
   };
 
-  const listHf = async () => {
+  const listHf = async (target = url) => {
     setError(null);
     setHf(null);
     setHfBusy(true);
     try {
-      const l = await call<HfListing>("add:hfList", { url: url.trim() });
+      const l = await call<HfListing>("add:hfList", { url: target.trim() });
       setHf(l);
-      if (!l.files.some((f) => f.kind === "model")) setError(t("Aucun fichier GGUF dans ce dépôt. Cherchez le même modèle avec « GGUF » dans le nom.", "No GGUF file in this repository. Look for the same model with \"GGUF\" in its name."));
+      if (!l.files.some((f) => f.kind === "model")) {
+        if (l.plan) setSource({ kind: "convert", plan: l.plan });
+        else setError(t("Rien d'utilisable dans ce dépôt.", "Nothing usable in this repository."));
+      }
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -171,14 +174,29 @@ export function Add({ nav, paths }: { nav: Nav; paths?: string[] }) {
           <Button variant="outline" disabled={busy} onClick={() => void detect(call<Source | null>("add:pick", { folder: true }))}><FolderUp className="size-4" aria-hidden /> {t("Choisir un dossier", "Choose a folder")}</Button>
         </div>
         <p className="max-w-xl text-xs text-muted-foreground">
-          {t(".gguf · plusieurs .gguf (tailles différentes) · dossier · archive .zip · projet aimarket.json · code JavaScript ou WebAssembly", ".gguf · several .gguf (different sizes) · folder · .zip archive · aimarket.json project · JavaScript or WebAssembly code")}
+          {t("Un modèle, un dossier, une archive .zip (un projet GitHub par exemple) ou le code d'une IA. L'app s'occupe du reste.", "A model, a folder, a .zip archive (a GitHub project for example) or an AI's code. The app takes care of the rest.")}
         </p>
         {busy && <p className="text-xs">{t("Lecture…", "Reading…")}</p>}
       </div>
 
       {error && <Alert tone="danger">{error}</Alert>}
 
-      {source && source.kind !== "unsupported" && (
+      {source?.kind === "convert" && (
+        <ConvertCard
+          key={source.plan.id}
+          plan={source.plan}
+          onReady={setSource}
+          onAlternative={(repo) => {
+            const u = `https://huggingface.co/${repo}`;
+            setUrl(u);
+            setSource(null);
+            void listHf(u);
+          }}
+          onClose={() => setSource(null)}
+        />
+      )}
+
+      {source && source.kind !== "unsupported" && source.kind !== "convert" && (
         <Card className="p-5">
           <div className="flex items-start justify-between gap-4">
             <SourceSummary source={source} />
@@ -253,5 +271,114 @@ export function Add({ nav, paths }: { nav: Nav; paths?: string[] }) {
         <button className="underline underline-offset-2" onClick={() => nav.go({ name: "creator" })}>{t("Comment devenir créateur", "How to become a creator")}</button>
       </p>
     </div>
+  );
+}
+
+function ConvertCard({ plan, onReady, onAlternative, onClose }: { plan: ConvertPlan; onReady(s: Source): void; onAlternative(repo: string): void; onClose(): void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [p, setP] = useState<{ stage: string; done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      on<{ id: string; stage: string; done: number; total: number }>("prepare:progress", (x) => {
+        if (x.id === plan.id) setP(x);
+      }),
+    [plan.id],
+  );
+  const size = plan.sizeBytes ? bytes(plan.sizeBytes) : null;
+  const intro =
+    plan.mode === "gguf"
+      ? t(`Ce projet utilise ${plan.repo}. Une version prête pour l'app existe : elle sera téléchargée${size ? ` (${size} environ)` : ""}.`, `This project uses ${plan.repo}. A version ready for the app exists: it will be downloaded${size ? ` (about ${size})` : ""}.`)
+      : plan.repo
+        ? t(`Ce projet utilise le modèle ${plan.repo}${size ? ` (${size} à télécharger)` : ""}. L'app le télécharge et le prépare pour qu'il tourne ici.`, `This project uses the model ${plan.repo}${size ? ` (${size} to download)` : ""}. The app downloads it and prepares it to run here.`)
+        : t(`Le modèle est dans le dossier${size ? ` (${size})` : ""}. L'app le prépare pour qu'il tourne ici.`, `The model is in the folder${size ? ` (${size})` : ""}. The app prepares it to run here.`);
+  const problems: Record<NonNullable<ConvertPlan["problem"]>, string> = {
+    arch: t(`Ce type de modèle${plan.arch ? ` (${plan.arch})` : ""} ne peut pas encore être préparé automatiquement.`, `This kind of model${plan.arch ? ` (${plan.arch})` : ""} can't be prepared automatically yet.`),
+    tokenizer: t("Il manque le vocabulaire du modèle (tokenizer.model) : l'app ne peut pas le préparer.", "The model's vocabulary (tokenizer.model) is missing: the app can't prepare it."),
+    weights: t("Les poids du modèle sont introuvables, ou dans un ancien format que l'app ne lit pas.", "The model weights can't be found, or are in an old format the app can't read."),
+    not_found: t(`Le modèle ${plan.repo ?? ""} est introuvable sur Hugging Face.`, `The model ${plan.repo ?? ""} can't be found on Hugging Face.`),
+    gated: t("Ce modèle demande un compte Hugging Face et l'acceptation de sa licence.", "This model requires a Hugging Face account and accepting its licence."),
+    network: t("Hugging Face ne répond pas : vérifiez la connexion, puis ajoutez à nouveau le projet.", "Hugging Face isn't answering: check the connection, then add the project again."),
+  };
+  const g = plan.prefill.generation;
+  const settings = [
+    g.temperature != null && `${t("température", "temperature")} ${g.temperature}`,
+    g.topK != null && `top_k ${g.topK}`,
+    g.topP != null && `top_p ${g.topP}`,
+    g.repeatPenalty != null && `${t("pénalité de répétition", "repetition penalty")} ${g.repeatPenalty}`,
+    g.maxTokens != null && `${t("longueur", "length")} ${g.maxTokens}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const run = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const s = await call<Source>("add:prepare", { id: plan.id });
+      toast(t(`« ${plan.name} » est prêt.`, `"${plan.name}" is ready.`), "success");
+      onReady(s);
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+      setP(null);
+    }
+  };
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 text-sm">
+          <p className="font-semibold">
+            {plan.name}
+            {plan.fromArchive && <span className="ml-2 font-normal text-muted-foreground">{t("(extrait de l'archive)", "(unpacked from the archive)")}</span>}
+          </p>
+          <p className="mt-1 text-muted-foreground">{plan.problem ? problems[plan.problem] : intro}</p>
+          <ul className="mt-2 flex flex-col gap-0.5 text-xs text-muted-foreground">
+            {plan.prefill.license && <li>{t("Licence", "Licence")} : {plan.prefill.license}</li>}
+            {settings && <li>{t("Réglages repris du code", "Settings taken from the code")} : {settings}</li>}
+            {plan.prefill.description && <li className="line-clamp-2">{plan.prefill.description}</li>}
+          </ul>
+        </div>
+        {!busy && (
+          <button title={t("Fermer", "Close")} className="opacity-60 hover:opacity-100" onClick={onClose}>
+            <X className="size-4" aria-hidden />
+          </button>
+        )}
+      </div>
+      <div className="mt-4 border-t border-line-soft pt-4">
+        {plan.problem ? (
+          plan.alternatives.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{t("Versions prêtes trouvées :", "Ready versions found:")}</span>
+              {plan.alternatives.map((a) => (
+                <Button key={a} size="sm" variant="outline" onClick={() => onAlternative(a)}>{a}</Button>
+              ))}
+            </div>
+          )
+        ) : busy ? (
+          <div className="flex items-center gap-3">
+            <div className="flex-1">
+              <Progress
+                value={p && p.total ? p.done / p.total : 0.02}
+                label={!p ? t("Démarrage…", "Starting…") : p.stage === "download" ? `${t("Téléchargement", "Downloading")} ${bytes(p.done)} / ${bytes(p.total)}` : `${t("Préparation", "Preparing")} ${p.done} / ${p.total}`}
+              />
+            </div>
+            <Button size="sm" variant="ghost" onClick={() => call("add:cancelPrepare", { id: plan.id })}>
+              <X className="size-3.5" aria-hidden /> {t("Annuler", "Cancel")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={() => void run()}>
+              <Wand2 className="size-4" aria-hidden /> {t("Préparer le modèle", "Prepare the model")}
+            </Button>
+            <span className="text-xs text-muted-foreground">{t("Le code Python n'est pas lancé : l'app reprend le modèle et ses réglages, pour la sécurité de ceux qui l'installeront.", "The Python code isn't run: the app takes the model and its settings, for the safety of those who install it.")}</span>
+          </div>
+        )}
+        {error && <p className="mt-2 text-xs font-semibold">{error}</p>}
+      </div>
+    </Card>
   );
 }

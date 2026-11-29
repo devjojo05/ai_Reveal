@@ -1,5 +1,4 @@
-- Nouvel onglet Ajouter : glissez un fichier, un dossier, une archive .zip ou collez un lien Hugging Face, l'app reconnaît le modèle.
-- Programme créateur : créateurs fondateurs (commission réduite) et ambassadeurs (code et lien personnels).
-- Page « Devenir créateur » en 5 étapes, sans ligne de commande.
-- Publier plus simple : on choisit d'abord ce qu'on publie.
-- Textes plus clairs dans toute l'app.
+- Ajoutez un projet d'IA complet en .zip (par exemple un dépôt GitHub) : l'app trouve le modèle, le télécharge et le prépare toute seule.
+- Fonctionne aussi avec un dossier de modèle d'origine ou un lien Hugging Face.
+- Réglages, licence et description repris automatiquement du projet.
+- 20 % de réduction pour les acheteurs venus avec un code d'ambassadeur.

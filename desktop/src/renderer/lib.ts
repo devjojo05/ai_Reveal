@@ -88,6 +88,15 @@ const MESSAGES: Record<string, [string, string]> = {
   update_invalid: ["Annonce de mise à jour invalide.", "Invalid update announcement."],
   no_update: ["Aucune mise à jour disponible.", "No update available."],
   validation: ["Vérifiez les champs du formulaire.", "Check the form fields."],
+  disk_full: ["Pas assez de place sur le disque : libérez de l'espace ou changez le dossier des modèles (Réglages).", "Not enough disk space: free some space or change the models folder (Settings)."],
+  plan_unknown: ["Analyse expirée : ajoutez à nouveau le projet.", "Analysis expired: add the project again."],
+  plan_running: ["Préparation déjà en cours.", "Preparation already running."],
+  convert_tokenizer: ["Vocabulaire du modèle illisible (tokenizer.model).", "The model's vocabulary can't be read (tokenizer.model)."],
+  convert_weights: ["Poids du modèle introuvables ou abîmés.", "Model weights missing or damaged."],
+  convert_arch: ["Ce type de modèle ne peut pas encore être préparé automatiquement.", "This kind of model can't be prepared automatically yet."],
+  convert_tensor: ["Ce modèle a une structure que l'app ne connaît pas encore.", "This model has a structure the app doesn't know yet."],
+  convert_dtype: ["Format de nombres du modèle non pris en charge.", "The model's number format isn't supported."],
+  convert_shape: ["Dimensions du modèle inattendues.", "Unexpected model dimensions."],
   hf_url_invalid: ["Adresse Hugging Face non reconnue. Exemple : https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF", "Hugging Face address not recognised. Example: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF"],
   hf_not_found: ["Ce dépôt Hugging Face n'existe pas (ou est privé).", "This Hugging Face repository doesn't exist (or is private)."],
   hf_gated: ["Ce modèle demande un compte Hugging Face et l'acceptation de sa licence. Téléchargez-le depuis le site, puis ajoutez le fichier.", "This model requires a Hugging Face account and accepting its licence. Download it from the website, then add the file."],
@@ -116,7 +125,7 @@ export const ERRORS: Record<string, string> = new Proxy({} as Record<string, str
 });
 
 export function errorText(e: unknown): string {
-  if (e instanceof BridgeError) return ERRORS[e.code] ?? e.message;
+  if (e instanceof BridgeError) return ERRORS[e.code] ?? ERRORS[e.code.split(":")[0]!] ?? e.message;
   return e instanceof Error ? e.message : String(e);
 }
 

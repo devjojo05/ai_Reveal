@@ -131,10 +131,30 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
 
   const applySource = (src: Source) => {
     setError(null);
-    if (src.kind === "gguf") {
+    if (src.kind === "convert") {
+      nav.go({ name: "add", source: src });
+    } else if (src.kind === "gguf") {
       setProject(null);
       setFolder(null);
       setRuntime("llama.cpp");
+      const pf = src.prefill;
+      if (pf) {
+        const g = pf.generation;
+        const str = (v: number | undefined, cur: string) => (v === undefined ? cur : String(v));
+        const tagline = pf.description ? (/^(.{5,160}?[.!?])(\s|$)/.exec(pf.description)?.[1] ?? pf.description.slice(0, 157) + "…") : "";
+        setForm((f) => ({
+          ...f,
+          name: pf.name || f.name,
+          tagline: tagline || f.tagline,
+          description: pf.description ?? f.description,
+          license: pf.license ?? f.license,
+          temperature: str(g.temperature, f.temperature),
+          topP: str(g.topP, f.topP),
+          topK: str(g.topK, f.topK),
+          repeatPenalty: str(g.repeatPenalty, f.repeatPenalty),
+          maxTokens: str(g.maxTokens, f.maxTokens),
+        }));
+      }
       void addVariants(src.files.map((f) => ({ path: f.path, size: f.size })));
     } else if (src.kind === "project") {
       void loadProject(src.folder);

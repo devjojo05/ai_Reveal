@@ -6,6 +6,9 @@ type AppDict = Pick<Dictionary, keyof typeof appFr>;
 export const appEn: AppDict = {
   nav2: { marketplace: "Marketplace", studio: "Studio", developers: "Developers", account: "My account" },
   wallet: {
+    connectedAs: "Signed in: {account}",
+    useAnother: "Use another wallet",
+    changeWallet: "Change wallet",
     fromApp: "Signing in the desktop app: after signing, check the code shown in the app, then authorize it.",
     noWallet: "No wallet yet? Install Phantom or Solflare (free), then come back to this page.",
     networkError: "Server unreachable: check your connection and try again.",

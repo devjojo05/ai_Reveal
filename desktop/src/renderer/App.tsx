@@ -24,7 +24,7 @@ export type Route =
   | { name: "run"; packageId: string; title: string }
   | { name: "personal"; id: string; title: string }
   | { name: "publish"; source?: Source }
-  | { name: "add"; paths?: string[] }
+  | { name: "add"; paths?: string[]; source?: Source }
   | { name: "creator" }
   | { name: "guide"; section?: string }
   | { name: "program" }
@@ -235,7 +235,7 @@ function Shell() {
           {route.name === "run" && <Run nav={nav} packageId={route.packageId} title={route.title} />}
           {route.name === "personal" && <RunPersonal nav={nav} id={route.id} title={route.title} />}
           {route.name === "publish" && <Publish nav={nav} source={route.source} />}
-          {route.name === "add" && <Add nav={nav} paths={route.paths} />}
+          {route.name === "add" && <Add nav={nav} paths={route.paths} initial={route.source} />}
           {route.name === "creator" && <Creator nav={nav} />}
           {route.name === "guide" && <Guide nav={nav} section={route.section} />}
           {route.name === "settings" && <Settings nav={nav} />}
