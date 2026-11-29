@@ -137,6 +137,7 @@ export async function fileForDownload(userId: string, fileId: string) {
     if (!(await activeEntitlement(userId, file.package.productId))) throw new PackageError("no_access", 402);
   }
   if (file.hosting === "EXTERNAL") return { redirect: file.url! };
+  if (file.hosting === "SOURCE") throw new PackageError("file_from_source", 409);
   if (file.uploadedBytes !== file.encryptedSize) throw new PackageError("upload_incomplete", 409);
   return { path: storagePath(file.storageKey!), size: file.encryptedSize };
 }

@@ -36,13 +36,13 @@ export const SETTINGS = {
     schema: z.number().int().min(1).max(60),
     default: 12,
   },
-  "program.ambassador_bps": {
-    schema: z.number().int().min(0).max(5000),
-    default: 500,
+  "program.buyer_fee_discount_pct": {
+    schema: z.number().int().min(0).max(90),
+    default: 50,
   },
-  "program.referral_discount_bps": {
-    schema: z.number().int().min(0).max(9000),
-    default: 2000,
+  "program.ambassador_fee_pct": {
+    schema: z.number().int().min(0).max(100),
+    default: 30,
   },
   "program.ambassador_months": {
     schema: z.number().int().min(1).max(60),

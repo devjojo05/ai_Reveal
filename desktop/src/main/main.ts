@@ -433,7 +433,7 @@ handle("personal:start", z.object({ id: z.string().uuid(), contextSize: z.number
   const m = listPersonal().find((x) => x.id === id);
   if (!m) throw new Error("model_missing");
   const sessionId = randomUUID();
-  const config = { contextSize: contextSize ?? 4096, temperature: 0.7, userAdjustable: ["temperature", "topP", "topK", "minP", "repeatPenalty", "maxTokens", "seed", "systemPrompt"] as const };
+  const config = { contextSize: contextSize ?? 4096, temperature: 0.7, ...(m.generation ?? {}), userAdjustable: ["temperature", "topP", "topK", "minP", "repeatPenalty", "maxTokens", "seed", "systemPrompt"] as const };
   const info = await openLlama(sessionId, m.path, { ...config, userAdjustable: [...config.userAdjustable] });
   runSessions.set(sessionId, { packageId: null, runtime: "LLAMA_CPP" });
   pickedFiles.add(path.resolve(m.path));
@@ -482,6 +482,7 @@ handle(
     audience: z.number().int().min(0).max(1_000_000_000).nullable(),
     languages: z.array(z.string().max(10)).max(8),
     message: z.string().max(1500),
+    contact: z.string().max(120),
     acceptTerms: z.boolean(),
   }),
   async (p) => api().post("/api/v1/program/apply", p),

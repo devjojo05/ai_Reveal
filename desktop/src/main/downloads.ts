@@ -4,6 +4,7 @@ import { mkdir, open, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { PackageManifest } from "../../../src/lib/packages/signing";
 import * as store from "./store";
+import { fileSourceSchema, materialize } from "../../../src/lib/packages/source";
 import type { InstallState } from "../shared/ipc";
 
 type Progress = { state: InstallState; done: number; total: number; error?: string };
@@ -49,6 +50,27 @@ export async function install(packageId: string, manifest: PackageManifest, auth
       const size = Number(f.encryptedSize);
       const existing = await stat(target).catch(() => null);
       if (existing?.size === size && store.packages()[packageId]?.files[f.id]?.done) {
+        doneBefore += size;
+        continue;
+      }
+      if (f.hosting === "SOURCE") {
+        const src = fileSourceSchema.safeParse(f.source);
+        if (!src.success) throw new Error("manifest_invalid");
+        const tmp = `${target}.src`;
+        const r = await materialize(src.data, tmp, {
+          workDir: path.join(store.modelsDir(), packageId, "work"),
+          signal: controller.signal,
+          onProgress: (p) => set(packageId, { state: "downloading", done: doneBefore + (p.total ? Math.round((p.done / p.total) * size * (p.stage === "convert" ? 1 : 0.9)) : 0), total }),
+        });
+        await rm(path.join(store.modelsDir(), packageId, "work"), { recursive: true, force: true });
+        set(packageId, { state: "verifying", done: doneBefore + size, total });
+        if (r.sha256 !== f.sha256Plain || r.size !== size) {
+          await rm(tmp, { force: true });
+          throw new Error("file_hash_mismatch");
+        }
+        await rename(tmp, target);
+        const ps = store.packages()[packageId]!;
+        store.putPackage(packageId, { ...ps, files: { ...ps.files, [f.id]: { done: true } } });
         doneBefore += size;
         continue;
       }

@@ -1,4 +1,5 @@
 import { mkdir, open, rm } from "node:fs/promises";
+import { fileSourceSchema } from "@/lib/packages/source";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "../db";
@@ -29,12 +30,20 @@ const fileSchema = z
     chunkSize: z.number().int().min(MIN_CHUNK_SIZE).max(MAX_CHUNK_SIZE),
     sha256Plain: sha256,
     sha256Encrypted: sha256,
-    hosting: z.enum(["PLATFORM", "EXTERNAL"]),
+    hosting: z.enum(["PLATFORM", "EXTERNAL", "SOURCE"]),
     url: z.string().trim().url("url_invalid").max(2000).optional(),
+    source: fileSourceSchema.optional(),
   })
   .strict()
   .superRefine((f, ctx) => {
     if (f.size > MAX_FILE_SIZE) ctx.addIssue({ code: "custom", path: ["size"], message: "file_too_large" });
+    if (f.hosting === "SOURCE") {
+      if (!f.source) ctx.addIssue({ code: "custom", path: ["source"], message: "source_required" });
+      if (f.encryptedSize !== f.size || f.sha256Encrypted !== f.sha256Plain) ctx.addIssue({ code: "custom", path: ["encryptedSize"], message: "size_inconsistent" });
+      if (f.url) ctx.addIssue({ code: "custom", path: ["url"], message: "url_not_allowed" });
+      return;
+    }
+    if (f.source) ctx.addIssue({ code: "custom", path: ["source"], message: "source_not_allowed" });
     if (f.encryptedSize !== encryptedSizeOf(f.size, f.chunkSize)) ctx.addIssue({ code: "custom", path: ["encryptedSize"], message: "size_inconsistent" });
     if (f.hosting === "EXTERNAL" && !f.url?.startsWith("https://") && !(process.env.ALLOW_PRIVATE_URLS === "true" && f.url?.startsWith("http://"))) ctx.addIssue({ code: "custom", path: ["url"], message: "https_required" });
     if (f.hosting === "PLATFORM" && f.url) ctx.addIssue({ code: "custom", path: ["url"], message: "url_not_allowed" });
@@ -194,6 +203,7 @@ export async function createPackageVersion(userId: string, productId: string, ra
               sha256Plain: f.sha256Plain, sha256Encrypted: f.sha256Encrypted, hosting: f.hosting,
               url: f.hosting === "EXTERNAL" ? f.url! : null,
               storageKey: f.hosting === "PLATFORM" ? `${generateToken(18)}.aimenc` : null,
+              source: f.hosting === "SOURCE" ? (f.source as Prisma.InputJsonValue) : undefined,
             })),
           },
         },

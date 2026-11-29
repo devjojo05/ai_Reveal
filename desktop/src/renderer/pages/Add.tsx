@@ -83,7 +83,9 @@ export function SourceSummary({ source }: { source: Source }) {
   return null;
 }
 
-export function Add({ nav, paths, initial }: { nav: Nav; paths?: string[]; initial?: Source }) {
+export function Add({ nav, paths, initial, onPublish }: { nav: Nav; paths?: string[]; initial?: Source; onPublish?: (s: Source) => void }) {
+  const embedded = Boolean(onPublish);
+  const publish = (s: Source) => (onPublish ? onPublish(s) : nav.go({ name: "publish", source: s }));
   const toast = useToast();
   const [source, setSource] = useState<Source | null>(initial ?? null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +100,8 @@ export function Add({ nav, paths, initial }: { nav: Nav; paths?: string[]; initi
     setBusy(true);
     try {
       const s = await p;
-      if (s) setSource(s);
+      if (s && onPublish && (s.kind === "gguf" || s.kind === "project" || s.kind === "web")) onPublish(s);
+      else if (s) setSource(s);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -165,7 +168,7 @@ export function Add({ nav, paths, initial }: { nav: Nav; paths?: string[]; initi
 
   return (
     <div className="fade-in flex flex-col gap-6">
-      <PageTitle title={t("Ajouter un modèle", "Add a model")} subtitle={t("Un fichier, un dossier ou un lien. L'app regarde ce que c'est et vous propose la suite.", "A file, a folder or a link. The app works out what it is and suggests what to do next.")} />
+      {!embedded && <PageTitle title={t("Ajouter un modèle", "Add a model")} subtitle={t("Un fichier, un dossier ou un lien. L'app regarde ce que c'est et vous propose la suite.", "A file, a folder or a link. The app works out what it is and suggests what to do next.")} />}
 
       <div className="flex flex-col items-center gap-4 border-2 border-dashed border-foreground px-6 py-10 text-center">
         <p className="text-lg font-semibold">{t("Glissez un fichier ou un dossier ici", "Drop a file or a folder here")}</p>
@@ -185,7 +188,7 @@ export function Add({ nav, paths, initial }: { nav: Nav; paths?: string[]; initi
         <ConvertCard
           key={source.plan.id}
           plan={source.plan}
-          onReady={setSource}
+          onReady={(s) => (onPublish ? onPublish(s) : setSource(s))}
           onAlternative={(repo) => {
             const u = `https://huggingface.co/${repo}`;
             setUrl(u);
@@ -203,12 +206,12 @@ export function Add({ nav, paths, initial }: { nav: Nav; paths?: string[]; initi
             <button title={t("Fermer", "Close")} className="opacity-60 hover:opacity-100" onClick={() => setSource(null)}><X className="size-4" aria-hidden /></button>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-soft pt-4">
-            {source.kind === "gguf" && (
+            {source.kind === "gguf" && !embedded && (
               <Button onClick={() => void useHere([pickFor(source.files, nav.info)!.path])}>
                 <Play className="size-4" aria-hidden /> {source.files.length > 1 ? t(`Utiliser ici (${fileName(pickFor(source.files, nav.info)!.path)})`, `Use here (${fileName(pickFor(source.files, nav.info)!.path)})`) : t("Utiliser sur ce PC", "Use on this PC")}
               </Button>
             )}
-            <Button variant={source.kind === "gguf" ? "outline" : "primary"} onClick={() => nav.go({ name: "publish", source })}>
+            <Button variant={source.kind === "gguf" ? "outline" : "primary"} onClick={() => publish(source)}>
               <Upload className="size-4" aria-hidden /> {source.kind === "project" ? t("Publier ce projet", "Publish this project") : t("Publier", "Publish")}
             </Button>
             {source.kind === "gguf" && <span className="text-xs text-muted-foreground">{t("« Utiliser » le garde pour vous, rien n'est envoyé.", "\"Use\" keeps it for you, nothing is sent.")}</span>}
@@ -266,10 +269,10 @@ export function Add({ nav, paths, initial }: { nav: Nav; paths?: string[]; initi
         ))}
       </Card>
 
-      <p className="text-sm text-muted-foreground">
+      {!embedded && <p className="text-sm text-muted-foreground">
         {t("Vous voulez vendre ou partager votre modèle ?", "Want to sell or share your model?")}{" "}
         <button className="underline underline-offset-2" onClick={() => nav.go({ name: "creator" })}>{t("Comment devenir créateur", "How to become a creator")}</button>
-      </p>
+      </p>}
     </div>
   );
 }

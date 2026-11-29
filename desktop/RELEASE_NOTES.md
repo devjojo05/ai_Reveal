@@ -1,4 +1,5 @@
-- Ajoutez un projet d'IA complet en .zip (par exemple un dépôt GitHub) : l'app trouve le modèle, le télécharge et le prépare toute seule.
-- Fonctionne aussi avec un dossier de modèle d'origine ou un lien Hugging Face.
-- Réglages, licence et description repris automatiquement du projet.
-- 20 % de réduction pour les acheteurs venus avec un code d'ambassadeur.
+- Les IA sont livrées depuis l'endroit où elles sont déjà (par exemple Hugging Face) : rien n'est envoyé au serveur, l'app de l'acheteur les récupère après l'achat sans voir le lien.
+- Un seul onglet Publier pour tout ajouter : fichier, dossier, .zip, projet ou lien Hugging Face.
+- Code d'ambassadeur : les frais sont divisés par deux pour l'acheteur.
+- Programme créateur : contact obligatoire et code de preuve pour vérifier les candidats.
+- Les petits modèles de base répondent à chaque question séparément, avec les réglages du projet.

@@ -14,6 +14,7 @@ import { emitEvent } from "../developers/events";
 import { aiPolicyReview, heuristicPolicy, licenseCheck, listingTexts } from "../review/policy";
 import { createStreamDecryptor } from "@/lib/packages/format";
 import { ByteReader, readGguf, summarize, type ModelSummary } from "@/lib/packages/gguf";
+import { describeSource, fileSourceSchema, materialize } from "@/lib/packages/source";
 import { minFreeDiskBytes, platformSigningKey, storagePath } from "./common";
 import { runModelVerifier, verifyTimeoutMs, type ModelVerifier, type ModelVerifyInfo } from "./model-verify";
 import { runWebVerifier, type WebVerifier } from "./web-verify";
@@ -155,7 +156,46 @@ interface FileCheckOutput {
   plainPath: string | null;
 }
 
+async function checkSourceFile(file: PackageFile, runtime: "LLAMA_CPP" | "WEB", opts: { fetchImpl?: typeof fetch; tmpDir: string }): Promise<FileCheckOutput> {
+  const results: CheckResult[] = [];
+  const out = path.join(opts.tmpDir, ...file.path.split("/"));
+  const parsed = fileSourceSchema.safeParse(file.source);
+  if (!parsed.success) return { results: [{ name: `integrity:${file.path}`, status: "failed", detail: "source d'origine invalide" }], plainPath: null };
+  try {
+    if ((await freeBytes(opts.tmpDir)) < BigInt(Math.ceil(Number(file.size) * 2.2)) + minFreeDiskBytes()) throw new Error("disk_full");
+    const r = await materialize(parsed.data, out, { workDir: opts.tmpDir, fetchImpl: parsed.data.type === "url" ? (opts.fetchImpl ?? guardedFetch) : opts.fetchImpl });
+    const problems: string[] = [];
+    if (BigInt(r.size) !== file.size) problems.push(`taille ${r.size} au lieu de ${file.size}`);
+    if (r.sha256 !== file.sha256Plain) problems.push("contenu différent de celui déclaré par le créateur");
+    results.push(problems.length
+      ? { name: `integrity:${file.path}`, status: "failed", detail: problems.join(" ; ") }
+      : { name: `integrity:${file.path}`, status: "ok", detail: `copié depuis la source d'origine (${describeSource(parsed.data)}), ${r.size} octets, empreinte vérifiée` });
+  } catch (e) {
+    const code = e instanceof Error ? e.message : String(e);
+    return { results: [{ name: `integrity:${file.path}`, status: code === "disk_full" ? "skipped" : "failed", detail: `source d'origine injoignable ou différente (${code})`, ...(code === "disk_full" ? { hold: true } : {}) }], plainPath: null };
+  }
+  let model: ModelSummary | undefined;
+  if (runtime === "LLAMA_CPP" && file.role === "MODEL") {
+    const queue = pullQueue();
+    const p = readGguf(new ByteReader(() => queue.next())).then(summarize).finally(() => queue.close());
+    p.catch(() => undefined);
+    for await (const chunk of createReadStream(out, { highWaterMark: 1 << 20 })) {
+      await queue.push(chunk as Buffer);
+    }
+    queue.end();
+    try {
+      model = await p;
+      results.push({ name: `format:${file.path}`, status: "ok", detail: `GGUF v${model.ggufVersion} · ${model.architecture ?? "architecture inconnue"}${model.quantization ? ` · ${model.quantization}` : ""}${model.contextLength ? ` · contexte ${model.contextLength}` : ""}` });
+    } catch (e) {
+      results.push({ name: `format:${file.path}`, status: "failed", detail: `pas un modèle GGUF valide (${e instanceof Error ? e.message : e})` });
+    }
+  }
+  results.push({ name: `antivirus:${file.path}`, status: "skipped", detail: "poids du modèle : données non exécutables, format contrôlé" });
+  return { results, model, plainPath: results.every((r) => r.status !== "failed") ? out : null };
+}
+
 async function checkFile(file: PackageFile, key: Buffer, runtime: "LLAMA_CPP" | "WEB", opts: { fetchImpl?: typeof fetch; tmpDir: string; keepAll: boolean }): Promise<FileCheckOutput> {
+  if (file.hosting === "SOURCE") return checkSourceFile(file, runtime, opts);
   const results: CheckResult[] = [];
   const wantsGguf = runtime === "LLAMA_CPP" && file.role === "MODEL";
   const keepPlain = opts.keepAll || (file.role !== "MODEL" && file.size <= BigInt(MAX_SCANNED_BYTES));

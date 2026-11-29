@@ -1,6 +1,7 @@
 import { chmod, mkdir, open, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { encryptFile, newContentKey, type EncryptResult } from "../../src/lib/packages/format";
+import { DEFAULT_CHUNK_SIZE, encryptFile, newContentKey, type EncryptResult } from "../../src/lib/packages/format";
+import { sha256File } from "../../src/lib/packages/source";
 import { Api, ApiError } from "./api";
 import { ManifestError, type LocalSpec, type Manifest } from "./manifest";
 import type { Product, VersionPackage } from "./deploy";
@@ -11,13 +12,14 @@ export interface ResolvedLocalFile {
   src: string;
   role: "MODEL" | "CODE" | "ASSET";
   url?: string;
+  source?: Record<string, unknown>;
   size: number;
 }
 
 export async function resolveLocalFiles(dir: string, l: LocalSpec): Promise<ResolvedLocalFile[]> {
   const specs = [
     ...(l.model ? [{ path: path.basename(l.model), src: l.model, role: "MODEL" as const }] : []),
-    ...(l.variants ?? []).map((v) => ({ path: v.path ?? path.basename(v.src), src: v.src, role: "MODEL" as const, url: v.url })),
+    ...(l.variants ?? []).map((v) => ({ path: v.path ?? path.basename(v.src), src: v.src, role: "MODEL" as const, url: v.url, source: v.source })),
     ...(l.files ?? []).map((f) => ({ path: f.path, src: f.src, role: f.role ?? (/\.(m?js|wasm)$/i.test(f.path) && l.runtime === "web" ? ("CODE" as const) : ("MODEL" as const)), url: f.url })),
   ];
   const issues: string[] = [];
@@ -30,7 +32,8 @@ export async function resolveLocalFiles(dir: string, l: LocalSpec): Promise<Reso
       continue;
     }
     const url = "url" in f && f.url ? f.url : typeof l.hosting === "object" ? `${l.hosting.baseUrl.replace(/\/+$/, "")}/${f.path}.aimenc` : undefined;
-    out.push({ path: f.path, src: abs, role: f.role, url, size: info.size });
+    const source = "source" in f && f.source ? (f.source as Record<string, unknown>) : undefined;
+    out.push({ path: f.path, src: abs, role: f.role, url: source ? undefined : url, source, size: info.size });
   }
   if (l.runtime === "web" && !out.some((f) => f.role === "CODE")) issues.push("local : au moins un fichier de code (.js) est attendu pour une IA « web »");
   if (new Set(out.map((f) => f.path.toLowerCase())).size !== out.length) issues.push("local : deux fichiers portent le même nom");
@@ -117,7 +120,13 @@ export async function buildPackage(dir: string, version: string, files: Resolved
     const cached = entries.find((e) => e.path === f.path && e.src === f.src && e.srcSize === info.size && e.srcMtimeMs === info.mtimeMs);
     const encInfo = cached ? await stat(encPath).catch(() => null) : null;
     let result: EncryptResult;
-    if (cached && encInfo && BigInt(encInfo.size) === BigInt(cached.result.encryptedSize)) {
+    if (f.source) {
+      const sha = cached?.result.sha256Plain && BigInt(cached.result.size) === BigInt(info.size) && cached.result.sha256Plain === cached.result.sha256Encrypted ? cached.result.sha256Plain : await sha256File(f.src);
+      result = { size: BigInt(info.size), encryptedSize: BigInt(info.size), chunkSize: DEFAULT_CHUNK_SIZE, sha256Plain: sha, sha256Encrypted: sha };
+      report.step(`${f.path} : livré depuis sa source d'origine, rien à envoyer`);
+      entries = entries.filter((e) => e.path !== f.path);
+      entries.push({ path: f.path, src: f.src, srcSize: info.size, srcMtimeMs: info.mtimeMs, result: toStored(result) });
+    } else if (cached && encInfo && BigInt(encInfo.size) === BigInt(cached.result.encryptedSize)) {
       result = fromStored(cached.result);
       report.step(`${f.path} : déjà chiffré`);
     } else {
@@ -242,7 +251,7 @@ export async function syncLocalVersion(
       files: build.files.map((b) => ({
         path: b.path, role: b.role, size: b.result.size.toString(), encryptedSize: b.result.encryptedSize.toString(), chunkSize: b.result.chunkSize,
         sha256Plain: b.result.sha256Plain, sha256Encrypted: b.result.sha256Encrypted,
-        hosting: b.url ? "EXTERNAL" : "PLATFORM", ...(b.url ? { url: b.url } : {}),
+        hosting: b.source ? "SOURCE" : b.url ? "EXTERNAL" : "PLATFORM", ...(b.source ? { source: b.source } : b.url ? { url: b.url } : {}),
       })),
     });
     report.step(`version ${m.version} déclarée`);

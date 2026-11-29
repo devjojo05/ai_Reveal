@@ -164,7 +164,7 @@ export interface PublishForm {
   description: string;
   type: string;
   runtime: "llama.cpp" | "web";
-  variants?: { path: string; label: string }[];
+  variants?: { path: string; label: string; fromSource?: boolean }[];
   folder?: string;
   entry?: string;
   input?: "text" | "messages" | "image" | "audio";
@@ -187,6 +187,7 @@ export interface PublishForm {
 }
 
 export interface PersonalModelInfo {
+  origin?: { type: string; repo?: string; url?: string };
   id: string;
   name: string;
   path: string;

@@ -26,11 +26,12 @@ interface Overview {
     standardAffiliateBps: number;
     holdDays: number;
     founder: { slots: number; taken: number; left: number; commissionBps: number; months: number };
-    ambassador: { bps: number; months: number; buyerDiscountBps: number };
+    ambassador: { bps: number; months: number; buyerDiscountBps: number; feePct: number; buyerFeeDiscountPct: number };
   };
   applications: Application[];
   referral: null | { code: string; link: string; clicks: number; signups: number; creators: number; conversions: number; totals: Record<string, Record<string, string>> };
   redeem: { allowed: boolean; alreadyReferred: boolean; days: number };
+  proofCode: string;
 }
 
 const LANGS = [
@@ -64,6 +65,10 @@ export function Program({ nav }: { nav: Nav }) {
 
   if (!data) return error ? <Alert tone="danger">{error}</Alert> : <p className="text-sm text-muted-foreground">{t("Chargement…", "Loading…")}</p>;
   const s = data.settings;
+  const feeNum = (10 * s.standardCommissionBps) / 10_000;
+  const nf = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ex = { fee: nf(feeNum), buyerFee: nf(feeNum * (1 - s.ambassador.buyerFeeDiscountPct / 100)), amb: nf(feeNum * (s.ambassador.feePct / 100)) };
+  const feeCut = t(`${s.ambassador.buyerFeeDiscountPct} % de frais en moins`, `${s.ambassador.buyerFeeDiscountPct}% lower fees`);
   const app = (track: Track) => data.applications.find((a) => a.track === track);
 
   return (
@@ -106,8 +111,8 @@ export function Program({ nav }: { nav: Nav }) {
           icon={Megaphone}
           title={t("Ambassadeur", "Ambassador")}
           perks={[
-            t(`${pct(s.ambassador.bps)} de chaque achat des personnes que vous amenez, pendant ${s.ambassador.months} mois (au lieu de ${pct(s.standardAffiliateBps)}).`, `${pct(s.ambassador.bps)} of every purchase by people you bring, for ${s.ambassador.months} months (instead of ${pct(s.standardAffiliateBps)}).`),
-            t(`Votre code personnalisé (ex. JOJO) : ${pct(s.ambassador.buyerDiscountBps)} de réduction pour ceux qui l'utilisent.`, `Your own custom code (e.g. JOJO): ${pct(s.ambassador.buyerDiscountBps)} off for those who use it.`),
+            t(`Sur un achat à 10 avec ${ex.fee} de frais, la personne venue avec votre code paie ${ex.buyerFee} de frais au lieu de ${ex.fee}, et vous touchez ${ex.amb}. Pendant ${s.ambassador.months} mois.`, `On a 10 purchase with ${ex.fee} in fees, the person who used your code pays ${ex.buyerFee} in fees instead of ${ex.fee}, and you get ${ex.amb}. For ${s.ambassador.months} months.`),
+            t(`Votre code personnalisé (ex. JOJO) : ${s.ambassador.buyerFeeDiscountPct} % de frais en moins pour ceux qui l'utilisent.`, `Your own custom code (e.g. JOJO): ${s.ambassador.buyerFeeDiscountPct}% lower fees for those who use it.`),
             t(`Statistiques réelles, versement en crypto après ${s.holdDays} jours (délai de remboursement).`, `Real statistics, paid in crypto after ${s.holdDays} days (refund window).`),
           ]}
           application={app("AMBASSADOR")}
@@ -115,13 +120,14 @@ export function Program({ nav }: { nav: Nav }) {
           enabled={s.enabled}
           onApply={() => setForm("AMBASSADOR")}
           onChange={load}
-          benefit={(a) => t(`Part de ${pct(s.ambassador.bps)} jusqu'au ${date(a.benefitsUntil!)}.`, `${pct(s.ambassador.bps)} share until ${date(a.benefitsUntil!)}.`)}
+          benefit={(a) => t(`${s.ambassador.feePct} % des frais de chaque achat venu de votre code, jusqu'au ${date(a.benefitsUntil!)}.`, `${s.ambassador.feePct}% of the fees on every purchase from your code, until ${date(a.benefitsUntil!)}.`)}
         />
       </div>
 
       {form && (
         <ApplyForm
           track={form}
+          proofCode={data.proofCode}
           onCancel={() => setForm(null)}
           onDone={async () => {
             setForm(null);
@@ -131,9 +137,9 @@ export function Program({ nav }: { nav: Nav }) {
         />
       )}
 
-      {data.referral && <AmbassadorPanel discount={pct(s.ambassador.buyerDiscountBps)} referral={data.referral} holdDays={s.holdDays} wallet={nav.info.user?.wallet ?? null} onChange={load} />}
+      {data.referral && <AmbassadorPanel discount={feeCut} referral={data.referral} holdDays={s.holdDays} wallet={nav.info.user?.wallet ?? null} onChange={load} />}
 
-      <RedeemCard redeem={data.redeem} discount={pct(s.ambassador.buyerDiscountBps)} onChange={load} />
+      <RedeemCard redeem={data.redeem} discount={feeCut} onChange={load} />
 
       <Card className="p-5">
         <h2 className="mb-3 text-sm font-semibold">{t("Règles du programme", "Program rules")}</h2>
@@ -220,7 +226,9 @@ function TrackCard(props: {
   );
 }
 
-function ApplyForm({ track, onCancel, onDone }: { track: Track; onCancel(): void; onDone(): Promise<void> }) {
+function ApplyForm({ track, proofCode, onCancel, onDone }: { track: Track; proofCode: string; onCancel(): void; onDone(): Promise<void> }) {
+  const toast = useToast();
+  const [contact, setContact] = useState("");
   const [links, setLinks] = useState(["", "", ""]);
   const [audience, setAudience] = useState("");
   const [languages, setLanguages] = useState<string[]>([lang()]);
@@ -234,6 +242,7 @@ function ApplyForm({ track, onCancel, onDone }: { track: Track; onCancel(): void
     !filled.length && t("au moins un lien", "at least one link"),
     badLink && t(`lien invalide (https://… attendu) : ${badLink}`, `invalid link (https://… expected): ${badLink}`),
     !languages.length && t("une langue", "a language"),
+    contact.trim().length < 3 && t("un moyen de vous contacter", "a way to contact you"),
     message.trim().length < 20 && t("une présentation (20 caractères minimum)", "an introduction (20 characters minimum)"),
     !accept && t("l'acceptation des règles", "accepting the rules"),
   ].filter(Boolean) as string[];
@@ -248,6 +257,7 @@ function ApplyForm({ track, onCancel, onDone }: { track: Track; onCancel(): void
         audience: audience.trim() ? Math.max(0, Math.floor(Number(audience.replace(/\s/g, "")) || 0)) : null,
         languages,
         message: message.trim(),
+        contact: contact.trim(),
         acceptTerms: accept,
       });
       await onDone();
@@ -273,6 +283,17 @@ function ApplyForm({ track, onCancel, onDone }: { track: Track; onCancel(): void
               <Input key={i} value={l} maxLength={300} placeholder={i === 0 ? (track === "CREATOR" ? "https://huggingface.co/…" : "https://www.youtube.com/@…") : t("Facultatif", "Optional")} onChange={(e) => setLinks((v) => v.map((x, j) => (j === i ? e.target.value : x)))} />
             ))}
           </div>
+        </Field>
+        <div className="border border-foreground p-4 text-sm">
+          <p className="font-medium">{t("Prouvez que ces comptes sont à vous", "Prove these accounts are yours")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("Ajoutez ce code dans la bio ou la description d'un de vos liens, puis envoyez. L'équipe le vérifie ; vous pourrez le retirer après la réponse.", "Add this code to the bio or description of one of your links, then send. The team checks it; you can remove it after the answer.")}</p>
+          <div className="mt-2 flex items-center gap-2">
+            <code className="border border-line-soft px-2 py-1 font-mono">{proofCode}</code>
+            <Button size="sm" variant="outline" onClick={async () => { await copy(proofCode); toast(t("Copié.", "Copied."), "success"); }}><Copy className="size-3.5" aria-hidden /> {t("Copier", "Copy")}</Button>
+          </div>
+        </div>
+        <Field label={t("Comment vous contacter", "How to reach you")} hint={t("E-mail, Discord ou Telegram : seule l'équipe le voit.", "E-mail, Discord or Telegram: only the team sees it.")}>
+          <Input value={contact} maxLength={120} placeholder={t("vous@exemple.com ou @pseudo", "you@example.com or @handle")} onChange={(e) => setContact(e.target.value)} />
         </Field>
         <Field label={t("Nombre d'abonnés ou d'utilisateurs (facultatif)", "Followers or users (optional)")} hint={t("Déclaratif : l'équipe vérifie avec vos liens.", "Self-declared: the team checks with your links.")}>
           <Input value={audience} inputMode="numeric" maxLength={13} className="w-48" onChange={(e) => setAudience(e.target.value.replace(/[^\d\s]/g, ""))} />
@@ -337,8 +358,8 @@ function AmbassadorPanel({ discount, referral: r, holdDays, wallet, onChange }: 
   const [error, setError] = useState<string | null>(null);
   const currencies = Object.entries(r.totals);
   const kit = [
-    t(`Publicité. J'utilise ai_Reveal pour faire tourner des IA directement sur mon PC : pas d'abonnement cloud, mes conversations restent chez moi. Code ${r.code} (${discount} de réduction) : ${r.link}`, `Ad. I use ai_Reveal to run AIs right on my PC: no cloud subscription, my conversations stay with me. Code ${r.code} (${discount} off): ${r.link}`),
-    t(`Collaboration commerciale avec ai_Reveal.\nDes IA vérifiées qui s'installent en un clic et fonctionnent même hors ligne.\nTéléchargez l'app : ${r.link}\nNouveau compte ? Entrez le code ${r.code} dans l'onglet « Programme créateur » : ${discount} de réduction sur vos achats.`, `Paid partnership with ai_Reveal.\nVerified AIs that install in one click and even work offline.\nGet the app: ${r.link}\nNew account? Enter code ${r.code} in the "Creator program" tab: ${discount} off your purchases.`),
+    t(`Publicité. J'utilise ai_Reveal pour faire tourner des IA directement sur mon PC : pas d'abonnement cloud, mes conversations restent chez moi. Code ${r.code} (${discount}) : ${r.link}`, `Ad. I use ai_Reveal to run AIs right on my PC: no cloud subscription, my conversations stay with me. Code ${r.code} (${discount}): ${r.link}`),
+    t(`Collaboration commerciale avec ai_Reveal.\nDes IA vérifiées qui s'installent en un clic et fonctionnent même hors ligne.\nTéléchargez l'app : ${r.link}\nNouveau compte ? Entrez le code ${r.code} dans l'onglet « Programme créateur » : ${discount} sur vos achats.`, `Paid partnership with ai_Reveal.\nVerified AIs that install in one click and even work offline.\nGet the app: ${r.link}\nNew account? Enter code ${r.code} in the "Creator program" tab: ${discount} on your purchases.`),
     t(`Publicité. Vous créez des IA ? ai_Reveal vous permet de les publier et de les vendre, vérifiées et signées automatiquement. ${r.link}`, `Ad. Do you build AIs? ai_Reveal lets you publish and sell them, verified and signed automatically. ${r.link}`),
   ];
   const doCopy = async (text: string) => {
@@ -444,7 +465,7 @@ function RedeemCard({ redeem, discount, onChange }: { redeem: Overview["redeem"]
   if (redeem.alreadyReferred) {
     return (
       <Card className="flex items-center gap-2 p-4 text-sm">
-        <Gift className="size-4" aria-hidden /> {t(`Code enregistré : ${discount} de réduction sur vos achats tant que le créateur est ambassadeur.`, `Code saved: ${discount} off your purchases while the creator is an ambassador.`)}
+        <Gift className="size-4" aria-hidden /> {t(`Code enregistré : ${discount} sur vos achats tant que le créateur est ambassadeur.`, `Code saved: ${discount} on your purchases while the creator is an ambassador.`)}
       </Card>
     );
   }
@@ -452,7 +473,7 @@ function RedeemCard({ redeem, discount, onChange }: { redeem: Overview["redeem"]
   return (
     <Card className="p-5">
       <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Gift className="size-4" aria-hidden /> {t("Vous avez un code ?", "Got a code?")}</h2>
-      <p className="mb-3 text-xs text-muted-foreground">{t(`Quelqu'un vous a fait découvrir ai_Reveal ? Entrez son code dans les ${redeem.days} jours après votre inscription, avant votre premier achat : ${discount} de réduction sur vos achats.`, `Someone introduced you to ai_Reveal? Enter their code within ${redeem.days} days of signing up, before your first purchase: ${discount} off your purchases.`)}</p>
+      <p className="mb-3 text-xs text-muted-foreground">{t(`Quelqu'un vous a fait découvrir ai_Reveal ? Entrez son code dans les ${redeem.days} jours après votre inscription, avant votre premier achat : ${discount} sur vos achats.`, `Someone introduced you to ai_Reveal? Enter their code within ${redeem.days} days of signing up, before your first purchase: ${discount} on your purchases.`)}</p>
       <div className="flex gap-2">
         <Input value={code} maxLength={16} placeholder="JOJO" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} className="w-56 font-mono" />
         <Button

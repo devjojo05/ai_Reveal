@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { ProgramApplication, ProgramTrack } from "@prisma/client";
 import { db } from "../db";
@@ -7,6 +8,7 @@ import { sendEmail } from "../mail";
 import { rateLimit } from "../rate-limit";
 import { getSetting } from "../settings";
 import { affiliateSummary, getOrCreateReferralCode } from "../affiliate/affiliate";
+import { guardedFetch } from "../ai/url-guard";
 
 export class ProgramError extends Error {
   constructor(public readonly code: string, public readonly status = 422) {
@@ -31,6 +33,7 @@ export const applySchema = z.object({
   audience: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
   languages: z.array(z.enum(["fr", "en", "es", "de", "it", "pt", "ar", "other"])).min(1).max(8),
   message: z.string().trim().min(20).max(1500),
+  contact: z.string().trim().min(3).max(120),
   acceptTerms: z.literal(true),
 });
 
@@ -41,18 +44,19 @@ const addMonths = (d: Date, months: number) => {
 };
 
 export async function programSettings() {
-  const [enabled, founderSlots, founderBps, founderMonths, ambassadorBps, ambassadorMonths, standardBps, affiliateBps, holdDays] = await Promise.all([
+  const [enabled, founderSlots, founderBps, founderMonths, ambassadorFeePct, ambassadorMonths, standardBps, affiliateBps, holdDays] = await Promise.all([
     getSetting("program.enabled"),
     getSetting("program.founder_slots"),
     getSetting("program.founder_commission_bps"),
     getSetting("program.founder_months"),
-    getSetting("program.ambassador_bps"),
+    getSetting("program.ambassador_fee_pct"),
     getSetting("program.ambassador_months"),
     getSetting("commission.standard_bps"),
     getSetting("affiliate.platform_bps"),
     getSetting("affiliate.hold_days"),
   ]);
-  const referralDiscountBps = await getSetting("program.referral_discount_bps");
+  const buyerFeeDiscountPct = await getSetting("program.buyer_fee_discount_pct");
+  const amb = Math.min(ambassadorFeePct, 100 - buyerFeeDiscountPct);
   const founderTaken = await db.programApplication.count({ where: { track: "CREATOR", status: "ACCEPTED" } });
   return {
     enabled,
@@ -60,8 +64,32 @@ export async function programSettings() {
     standardAffiliateBps: affiliateBps,
     holdDays,
     founder: { slots: founderSlots, taken: founderTaken, left: Math.max(0, founderSlots - founderTaken), commissionBps: Math.min(founderBps, standardBps), months: founderMonths },
-    ambassador: { bps: Math.min(ambassadorBps, standardBps), months: ambassadorMonths, buyerDiscountBps: referralDiscountBps },
+    ambassador: { feePct: amb, buyerFeeDiscountPct, months: ambassadorMonths, bps: Math.round((standardBps * amb) / 100), buyerDiscountBps: Math.round((standardBps * buyerFeeDiscountPct) / 100) },
   };
+}
+
+export const proofCodeFor = (userId: string) => `aireveal-${createHash("sha256").update(`aireveal-proof:${userId}`).digest("hex").slice(0, 8)}`;
+
+export async function findProof(links: string[], code: string): Promise<string | null> {
+  for (const link of links.slice(0, 3)) {
+    try {
+      const res = await guardedFetch(link, { headers: { "user-agent": "Mozilla/5.0 (compatible; aireveal-verification)", accept: "text/html,*/*" }, signal: AbortSignal.timeout(8000), redirect: "follow" });
+      if (!res.ok || !res.body) continue;
+      const reader = res.body.getReader();
+      let text = "";
+      while (text.length < 3_000_000) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += new TextDecoder().decode(value);
+        if (text.includes(code)) {
+          await reader.cancel().catch(() => undefined);
+          return link;
+        }
+      }
+    } catch {
+    }
+  }
+  return null;
 }
 
 const publicApplication = (a: ProgramApplication) => ({
@@ -77,6 +105,8 @@ const publicApplication = (a: ProgramApplication) => ({
   benefitsUntil: a.benefitsUntil,
   createdAt: a.createdAt,
   canReapplyAt: a.status === "REJECTED" && a.reviewedAt ? new Date(a.reviewedAt.getTime() + REAPPLY_DAYS * 86_400_000) : null,
+  contact: a.contact,
+  proofFound: Boolean(a.proofUrl),
 });
 
 export async function programOverview(userId: string) {
@@ -110,6 +140,7 @@ export async function programOverview(userId: string) {
     applications: applications.map(publicApplication),
     referral,
     redeem: { allowed: canRedeem, alreadyReferred: Boolean(user.referredBy), days: REDEEM_DAYS },
+    proofCode: proofCodeFor(userId),
   };
 }
 
@@ -133,6 +164,11 @@ export async function apply(userId: string, raw: unknown) {
     audience: input.audience ?? null,
     languages: [...new Set(input.languages)],
     message: input.message,
+    contact: input.contact,
+    proofCode: proofCodeFor(userId),
+    proofUrl: await findProof([...new Set(input.links)], proofCodeFor(userId)),
+    proofCheckedAt: new Date(),
+    addedByAdmin: false,
     status: "PENDING" as const,
     reviewNote: null,
     reviewedById: null,
@@ -170,24 +206,40 @@ export async function commissionFor(creatorUserId: string): Promise<number> {
   return Math.min(standard, await getSetting("program.founder_commission_bps"));
 }
 
-export async function referralDiscountBpsFor(referrerId: string, at = new Date()): Promise<number> {
-  if (!(await activeAmbassador(referrerId, at))) return 0;
-  return getSetting("program.referral_discount_bps");
+export async function referralTerms(referrerId: string, at = new Date()): Promise<{ discountPct: number; ambassadorPct: number } | null> {
+  if (!(await activeAmbassador(referrerId, at))) return null;
+  const discountPct = await getSetting("program.buyer_fee_discount_pct");
+  const ambassadorPct = Math.min(await getSetting("program.ambassador_fee_pct"), 100 - discountPct);
+  return { discountPct, ambassadorPct };
+}
+
+export function applyReferralFee(total: bigint, commissionBps: number, discountPct: number) {
+  const fee = (total * BigInt(commissionBps)) / 10_000n;
+  const cut = (fee * BigInt(discountPct)) / 100n;
+  const newTotal = total - cut;
+  const newFee = fee - cut;
+  const bps = newTotal > 0n ? Math.round(Number((newFee * 1_000_000n) / newTotal) / 100) : 0;
+  return { cut, total: newTotal, commissionBps: bps };
 }
 
 export async function platformAffiliateBpsFor(referrerId: string, orderCommissionBps: number, at = new Date()): Promise<number> {
-  const standard = await getSetting("affiliate.platform_bps");
-  const bps = (await activeAmbassador(referrerId, at)) ? Math.max(standard, await getSetting("program.ambassador_bps")) : standard;
-  return Math.min(bps, orderCommissionBps);
+  const terms = await referralTerms(referrerId, at);
+  if (terms) {
+    const left = 100 - terms.discountPct;
+    return left > 0 ? Math.min(orderCommissionBps, Math.round((orderCommissionBps * terms.ambassadorPct) / left)) : 0;
+  }
+  return Math.min(await getSetting("affiliate.platform_bps"), orderCommissionBps);
 }
 
-const reviewSchema = z.object({ decision: z.enum(["ACCEPT", "REJECT"]), note: z.string().trim().max(500).optional() });
+const reviewSchema = z.object({ decision: z.enum(["ACCEPT", "REJECT", "REVOKE"]), note: z.string().trim().max(500).optional() });
 
 export async function reviewApplication(adminId: string, id: string, raw: unknown) {
   const { decision, note } = reviewSchema.parse(raw);
   const app = await db.programApplication.findUnique({ where: { id }, include: { user: { select: { email: true, emailVerifiedAt: true, locale: true, displayName: true } } } });
   if (!app) throw new ProgramError("not_found", 404);
-  if (app.status !== "PENDING") throw new ProgramError("application_not_pending", 409);
+  if (decision === "ACCEPT" && app.status === "ACCEPTED") throw new ProgramError("already_member", 409);
+  if (decision === "REJECT" && app.status !== "PENDING") throw new ProgramError("application_not_pending", 409);
+  if (decision === "REVOKE" && app.status !== "ACCEPTED") throw new ProgramError("not_member", 409);
   const now = new Date();
   let benefitsUntil: Date | null = null;
   if (decision === "ACCEPT") {
@@ -202,12 +254,14 @@ export async function reviewApplication(adminId: string, id: string, raw: unknow
     }
     return tx.programApplication.update({
       where: { id },
-      data: { status: decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", reviewNote: note ?? null, reviewedById: adminId, reviewedAt: now, benefitsUntil },
+      data: decision === "REVOKE"
+        ? { status: "REJECTED", reviewNote: note ?? null, reviewedById: adminId, reviewedAt: now, benefitsUntil: now }
+        : { status: decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", reviewNote: note ?? null, reviewedById: adminId, reviewedAt: now, benefitsUntil },
     });
   });
   if (decision === "ACCEPT" && app.track === "AMBASSADOR") await getOrCreateReferralCode(app.userId);
-  await audit({ action: decision === "ACCEPT" ? "program.accepted" : "program.rejected", actorId: adminId, targetType: "program_application", targetId: id, metadata: { track: app.track } });
-  if (app.user.email && app.user.emailVerifiedAt) {
+  await audit({ action: decision === "ACCEPT" ? "program.accepted" : decision === "REVOKE" ? "program.revoked" : "program.rejected", actorId: adminId, targetType: "program_application", targetId: id, metadata: { track: app.track } });
+  if (decision !== "REVOKE" && app.user.email && app.user.emailVerifiedAt) {
     await sendEmail({ to: app.user.email, ...decisionText(app.user.locale, app.user.displayName, app.track, decision === "ACCEPT", note) }).catch(() => undefined);
   }
   return publicApplication(updated);
@@ -301,4 +355,25 @@ export async function listApplications(status: "PENDING" | "ACCEPTED" | "REJECTE
 
 export async function isFounder(userId: string): Promise<boolean> {
   return (await db.programApplication.count({ where: { userId, track: "CREATOR", status: "ACCEPTED" } })) > 0;
+}
+
+export async function recheckProof(id: string) {
+  const app = await db.programApplication.findUnique({ where: { id } });
+  if (!app) throw new ProgramError("not_found", 404);
+  const code = app.proofCode ?? proofCodeFor(app.userId);
+  const proofUrl = await findProof(app.links, code);
+  return db.programApplication.update({ where: { id }, data: { proofCode: code, proofUrl, proofCheckedAt: new Date() } });
+}
+
+const grantSchema = z.object({ wallet: z.string().trim().min(32).max(44), track: z.enum(["CREATOR", "AMBASSADOR"]), note: z.string().trim().max(500).optional() });
+
+export async function grantMember(adminId: string, raw: unknown) {
+  const { wallet, track, note } = grantSchema.parse(raw);
+  const link = await db.walletLink.findUnique({ where: { address: wallet } });
+  if (!link) throw new ProgramError("wallet_unknown", 404);
+  const existing = await db.programApplication.findUnique({ where: { userId_track: { userId: link.userId, track } } });
+  if (existing?.status === "ACCEPTED") throw new ProgramError("already_member", 409);
+  const base = existing ?? (await db.programApplication.create({ data: { userId: link.userId, track, links: [], languages: [], message: note || "Ajouté par l'administration", status: "PENDING", addedByAdmin: true } }));
+  if (existing) await db.programApplication.update({ where: { id: existing.id }, data: { status: "PENDING", addedByAdmin: true } });
+  return reviewApplication(adminId, base.id, { decision: "ACCEPT", note });
 }

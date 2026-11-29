@@ -649,7 +649,8 @@ export const appEn: AppDict = {
       founderMonths: "Founder benefit duration (months)",
       ambassadorBps: "Ambassador share (bps, taken from the commission)",
       ambassadorMonths: "Ambassador benefit duration (months)",
-      buyerDiscount: "Discount for buyers who came with a code (bps, 2000 = 20%)",
+      buyerFeeDiscount: "Fee cut for buyers who came with a code (% of the fee, 50 = half)",
+      ambassadorFee: "Ambassador share (% of the original fee, 30 = 0.30 on a 1 fee)",
       statuses: { PENDING: "Pending", ACCEPTED: "Accepted", REJECTED: "Rejected", WITHDRAWN: "Withdrawn" },
       tracks: { CREATOR: "Founding creator", AMBASSADOR: "Ambassador" },
       candidate: "Applicant",
@@ -672,6 +673,8 @@ export const appEn: AppDict = {
     draft: "Template to be reviewed by a legal professional before commercial launch.",
   },
   apiErrors: {
+    wallet_unknown: "No account with this wallet: the person must sign in once.",
+    not_member: "This person isn't part of the program.",
     program_closed: "Applications to the program are closed for now.",
     program_full: "All founding creator seats are taken.",
     application_pending: "An application is already pending.",

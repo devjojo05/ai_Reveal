@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import * as store from "./store";
 import { inspectGguf } from "../../../cli/src/inspect";
+import type { FileSource } from "../../../src/lib/packages/source";
 
 export interface PersonalModel {
   id: string;
@@ -15,6 +16,8 @@ export interface PersonalModel {
   addedAt: string;
   source: "file" | "url" | "converted";
   url?: string;
+  origin?: FileSource;
+  generation?: { temperature?: number; topP?: number; topK?: number; repeatPenalty?: number; maxTokens?: number };
   sha256?: string;
   meta?: ModelMeta;
 }
@@ -68,9 +71,9 @@ export async function addPersonalFile(file: string, name?: string): Promise<Pers
   return m;
 }
 
-export async function addGeneratedModel(file: string, name: string, meta: ModelMeta | undefined, url?: string): Promise<PersonalModel> {
+export async function addGeneratedModel(file: string, name: string, meta: ModelMeta | undefined, url?: string, origin?: FileSource, sha256?: string, generation?: PersonalModel["generation"]): Promise<PersonalModel> {
   const abs = path.resolve(file);
-  const m: PersonalModel = { id: randomUUID(), name: name.slice(0, 80), path: abs, size: (await stat(abs)).size, addedAt: new Date().toISOString(), source: "converted", url, meta };
+  const m: PersonalModel = { id: randomUUID(), name: name.slice(0, 80), path: abs, size: (await stat(abs)).size, addedAt: new Date().toISOString(), source: "converted", url, meta, origin, sha256, generation };
   save([...listPersonal().filter((x) => x.path !== abs), m]);
   return m;
 }
@@ -123,7 +126,7 @@ export async function downloadPersonal(raw: string, expectedSha256: string | und
       await rename(part, target);
       const size = (await stat(target)).size;
       const meta = await readMeta(target).catch(() => undefined);
-      save([...listPersonal(), { id, name, path: target, size, addedAt: new Date().toISOString(), source: "url", url: url.toString(), sha256, meta }]);
+      save([...listPersonal(), { id, name, path: target, size, addedAt: new Date().toISOString(), source: "url", url: url.toString(), sha256, meta, origin: { type: "url", url: url.toString() } }]);
       onProgress({ id, done: size, total: size, state: "done", name });
     } catch (e) {
       await rm(part, { force: true });

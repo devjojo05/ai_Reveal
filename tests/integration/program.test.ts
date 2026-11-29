@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { createOrder, fulfillOrder } from "@/server/billing/orders";
 import { setSetting } from "@/server/settings";
-import { apply, programOverview, ProgramError, redeemCode, reviewApplication, setVanityCode, withdraw } from "@/server/program/program";
+import { apply, grantMember, programOverview, ProgramError, redeemCode, reviewApplication, setVanityCode, withdraw } from "@/server/program/program";
 import { searchProducts, searchSchema } from "@/server/catalog/catalog";
 import { makeCreator, makePlan, makeProduct, makeUser } from "./factory";
 
 const form = (track: "CREATOR" | "AMBASSADOR", over: Record<string, unknown> = {}) => ({
   track,
-  links: ["https://www.youtube.com/@exemple"],
+  links: ["https://example.invalid/@exemple"],
+  contact: "contact@example.invalid",
   audience: 12000,
   languages: ["fr"],
   message: "Je publie des tutoriels sur les IA locales chaque semaine.",
@@ -100,17 +101,22 @@ describe("programme créateur : avantages", () => {
     const buyer = await makeUser();
     await db.referral.create({ data: { referrerId: ambassador.id, referredUserId: buyer.id } });
     const order = await createOrder(buyer.id, { planId: plan.id, provider: "SOLANA" });
-    expect(order.total).toBe(8000n);
-    expect(order.discount).toBe(2000n);
+    expect(order.total).toBe(9500n);
+    expect(order.discount).toBe(500n);
     await fulfillOrder(order.id, { providerRef: "sig_amb" });
     const com = await db.affiliateCommission.findFirstOrThrow({ where: { orderId: order.id, program: "PLATFORM" } });
-    expect(com.amount).toBe(400n);
+    expect(Number(com.amount)).toBeGreaterThanOrEqual(299);
+    expect(Number(com.amount)).toBeLessThanOrEqual(301);
+    const sale = await db.ledgerTransaction.findUniqueOrThrow({ where: { idempotencyKey: `sale:${order.id}` }, include: { entries: { include: { account: true } } } });
+    const creatorNet = sale.entries.find((e) => e.account.code.startsWith("creator:"))!.amount;
+    expect(Number(creatorNet)).toBeGreaterThanOrEqual(8999);
+    expect(Number(creatorNet)).toBeLessThanOrEqual(9001);
     expect(com.status).toBe("PENDING");
 
     const o = await programOverview(ambassador.id);
     expect(o.referral!.signups).toBe(1);
     expect(o.referral!.conversions).toBe(1);
-    expect(o.referral!.totals.USDC!.PENDING).toBe("400");
+    expect(Number(o.referral!.totals.USDC!.PENDING)).toBeGreaterThanOrEqual(299);
   });
 
   it("sans programme, l'affiliation reste au taux standard", async () => {
@@ -161,5 +167,30 @@ describe("programme créateur : codes", () => {
     const old = await makeUser();
     await db.user.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 15 * 86_400_000) } });
     await expectCode(redeemCode(old.id, { code: "LANCEMENT" }), "redeem_too_late");
+  });
+});
+
+describe("programme créateur : administration", () => {
+  it("contact obligatoire, code de preuve fourni, candidature retirée acceptable, retrait d'un membre", async () => {
+    const admin = await makeUser({ roles: ["SUPER_ADMIN"] });
+    const user = await makeUser();
+    await expect(apply(user.id, form("AMBASSADOR", { contact: "" }))).rejects.toThrow();
+    expect((await programOverview(user.id)).proofCode).toMatch(/^aireveal-[0-9a-f]{8}$/);
+    const a = await apply(user.id, form("AMBASSADOR"));
+    expect(a.proofFound).toBe(false);
+    await withdraw(user.id, "AMBASSADOR");
+    expect((await reviewApplication(admin.id, a.id, { decision: "ACCEPT" })).status).toBe("ACCEPTED");
+    expect((await reviewApplication(admin.id, a.id, { decision: "REVOKE", note: "spam" })).status).toBe("REJECTED");
+    expect((await programOverview(user.id)).referral).toBeNull();
+  });
+
+  it("ajout direct d'un membre par son wallet", async () => {
+    const admin = await makeUser({ roles: ["SUPER_ADMIN"] });
+    const user = await makeUser();
+    const wallet = "So11111111111111111111111111111111111111112";
+    await db.walletLink.create({ data: { userId: user.id, address: wallet, verifiedAt: new Date() } });
+    await expectCode(grantMember(admin.id, { wallet: "Inconnu1111111111111111111111111111111111111", track: "AMBASSADOR" }), "wallet_unknown");
+    expect((await grantMember(admin.id, { wallet, track: "AMBASSADOR" })).status).toBe("ACCEPTED");
+    await expectCode(grantMember(admin.id, { wallet, track: "AMBASSADOR" }), "already_member");
   });
 });

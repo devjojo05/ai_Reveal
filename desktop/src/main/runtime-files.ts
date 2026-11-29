@@ -1,5 +1,5 @@
 import { app } from "electron";
-import { mkdir, rm } from "node:fs/promises";
+import { copyFile, link, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { decryptFile } from "../../../src/lib/packages/format";
 import type { PackageManifest } from "../../../src/lib/packages/signing";
@@ -23,6 +23,12 @@ export async function decryptPackage(packageId: string, manifest: PackageManifes
     const out = path.join(dir, ...f.path.split("/"));
     if (!out.startsWith(dir + path.sep)) throw new Error("path_invalid");
     await mkdir(path.dirname(out), { recursive: true });
+    if (f.hosting === "SOURCE") {
+      await link(encryptedPath(packageId, f.id), out).catch(() => copyFile(encryptedPath(packageId, f.id), out));
+      before += Number(f.size);
+      onProgress(before, total);
+      continue;
+    }
     await decryptFile(encryptedPath(packageId, f.id), out, key, {
       expectedSha256Plain: f.sha256Plain,
       onProgress: (d) => onProgress(before + Number(d), total),

@@ -7,7 +7,7 @@ import { Alert, Badge, Button, Card, Field, Input, PageTitle, Progress, Select, 
 import { Chat, type ChatSession } from "../Chat";
 import { useToast } from "../toast";
 import { t } from "../i18n";
-import { explain } from "./Add";
+import { Add, explain } from "./Add";
 
 const TYPES = ["LLM", "CHATBOT", "ASSISTANT", "CODE", "AGENT", "IMAGE", "AUDIO", "VOICE", "VIDEO", "PRODUCTIVITY", "AUTOMATION", "CUSTOM_MODEL", "WORKFLOW", "API"];
 type PlanRow = PublishForm["plans"][number];
@@ -60,7 +60,7 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
   const isCreator = nav.info.user?.roles.includes("CREATOR") ?? false;
   const toast = useToast();
   const [runtime, setRuntime] = useState<"llama.cpp" | "web">("llama.cpp");
-  const [variants, setVariants] = useState<{ path: string; label: string; size: number; meta?: ModelMeta | null; error?: string }[]>([]);
+  const [variants, setVariants] = useState<{ path: string; label: string; size: number; meta?: ModelMeta | null; error?: string; fromSource?: boolean }[]>([]);
   const [folder, setFolder] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "", tagline: "", description: "", type: "LLM", systemPrompt: "", contextSize: "8192", minVramGb: "", version: "1.0.0", entry: "index.js", input: "text", output: "text",
@@ -83,8 +83,11 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
   const trialRef = useRef<string | null>(null);
   const [personal, setPersonal] = useState<PersonalModelInfo[]>([]);
   const [project, setProject] = useState<ProjectInfo | null>(null);
+  const [dropped, setDropped] = useState<Source | null>(null);
+  const [dropKey, setDropKey] = useState(0);
 
   const addVariants = async (picked: { path: string; size: number; name?: string }[]) => {
+    call<PersonalModelInfo[]>("personal:list").then(setPersonal, () => undefined);
     const read = await Promise.all(picked.map(async (p) => {
       try {
         return { p, meta: await call<ModelMeta>("studio:inspect", { path: p.path }) };
@@ -123,6 +126,7 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
   }
 
   const reset = () => {
+    setDropped(null);
     setVariants([]);
     setFolder(null);
     setProject(null);
@@ -131,8 +135,9 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
 
   const applySource = (src: Source) => {
     setError(null);
-    if (src.kind === "convert") {
-      nav.go({ name: "add", source: src });
+    if (src.kind === "convert" || src.kind === "unsupported") {
+      setDropped(src);
+      setDropKey((k) => k + 1);
     } else if (src.kind === "gguf") {
       setProject(null);
       setFolder(null);
@@ -165,7 +170,7 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
       setFolder(src.folder);
       const base = src.folder.split(/[\\/]/).pop() ?? "";
       setForm((f) => ({ ...f, entry: src.entry, name: f.name || base.replace(/[-_]+/g, " ").trim() }));
-    } else setError(`${src.name} : ${explain(src.reason, src.name).text}`);
+    }
   };
 
   const pick = async (dir: boolean) => {
@@ -290,7 +295,7 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
         description: form.description.trim(),
         type: form.type,
         runtime,
-        variants: runtime === "llama.cpp" ? variants.map((v) => ({ path: v.path, label: v.label })) : undefined,
+        variants: runtime === "llama.cpp" ? variants.map((v) => ({ path: v.path, label: v.label, fromSource: v.fromSource !== false })) : undefined,
         folder: folder ?? undefined,
         entry: form.entry,
         input: form.input as PublishForm["input"],
@@ -366,34 +371,7 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
             <h2 className="font-semibold">{t("1. Ce que vous publiez", "1. What you publish")}</h2>
             {chosen && <Button size="sm" variant="ghost" onClick={reset}>{t("Changer", "Change")}</Button>}
           </div>
-          {!chosen && (
-            <div className="flex flex-col items-start gap-3 border-2 border-dashed border-foreground p-6">
-              <p className="text-sm">{t("Glissez-le ici, ou choisissez :", "Drop it here, or choose:")}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void pick(false)}><FileBox className="size-4" aria-hidden /> {t("Un fichier", "A file")}</Button>
-                <Button variant="outline" onClick={() => void pick(true)}><FolderOpen className="size-4" aria-hidden /> {t("Un dossier", "A folder")}</Button>
-                {personal.length > 0 && (
-                  <Select
-                    className="h-10 text-sm"
-                    value=""
-                    onChange={(e) => {
-                      const m = personal.find((x) => x.id === e.target.value);
-                      if (m) {
-                        setProject(null);
-                        setFolder(null);
-                        setRuntime("llama.cpp");
-                        void addVariants([{ path: m.path, size: m.size, name: m.name }]);
-                      }
-                    }}
-                  >
-                    <option value="">{t("Un de mes modèles…", "One of my models…")}</option>
-                    {personal.map((m) => <option key={m.id} value={m.id}>{m.name} · {bytes(m.size)}</option>)}
-                  </Select>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground">{t(".gguf, plusieurs tailles du même modèle, archive .zip, projet aimarket.json, ou dossier de code JavaScript / WebAssembly.", ".gguf, several sizes of the same model, .zip archive, aimarket.json project, or JavaScript / WebAssembly code folder.")}</p>
-            </div>
-          )}
+          {!chosen && <Add key={dropKey} nav={nav} initial={dropped ?? undefined} onPublish={applySource} />}
           {project && (
             <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
               <div className="min-w-0">
@@ -412,6 +390,17 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
                     <span className="block truncate font-mono text-xs" title={v.path}>{v.path.split(/[\/]/).pop()} · {bytes(v.size)}</span>
                     {v.meta && <span className="block truncate text-xs text-muted-foreground">{[v.meta.architecture, v.meta.quantization, v.meta.contextLength ? `${t("contexte", "context")} ${v.meta.contextLength}` : null, v.meta.license ? `${t("licence", "licence")} ${v.meta.license}` : t("licence non indiquée", "no licence listed"), v.meta.hasChatTemplate ? null : t("sans modèle de conversation", "no chat template")].filter(Boolean).join(" · ")}</span>}
                     {v.error && <span className="block text-xs font-semibold">{v.error}</span>}
+                    {(() => {
+                      const origin = personal.find((m) => m.path === v.path)?.origin;
+                      if (!origin) return <span className="block text-xs text-muted-foreground">{t("Envoyé chiffré sur la plateforme.", "Sent encrypted to the platform.")}</span>;
+                      const where = origin.repo ? `Hugging Face (${origin.repo})` : origin.url ? new URL(origin.url).hostname : "?";
+                      return (
+                        <label className="mt-1 flex items-center gap-2 text-xs">
+                          <input type="checkbox" className="size-3.5" checked={v.fromSource !== false} onChange={(e) => setVariants((l) => l.map((x, j) => (j === i ? { ...x, fromSource: e.target.checked } : x)))} />
+                          {t(`Livrer depuis ${where} : rien n'est envoyé, l'app de l'acheteur le récupère après l'achat sans voir le lien.`, `Deliver from ${where}: nothing is uploaded, the buyer's app fetches it after purchase without seeing the link.`)}
+                        </label>
+                      );
+                    })()}
                   </span>
                   <Input value={v.label} onChange={(e) => setVariants((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder={t("Nom de la variante", "Variant name")} maxLength={60} className="h-8 text-xs" />
                   <Button size="sm" variant="outline" disabled={trialBusy} onClick={() => void tryModel(v.path)}><Play className="size-3.5" aria-hidden /> {t("Essayer", "Try")}</Button>

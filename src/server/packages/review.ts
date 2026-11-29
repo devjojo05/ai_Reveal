@@ -20,7 +20,7 @@ export async function listPackagesForReview() {
 type ManifestSource = {
   id: string; productId: string; runtime: "LLAMA_CPP" | "WEB"; config: unknown; metadata?: unknown;
   product: { slug: string; name: string }; version: { version: string };
-  files: { id: string; path: string; role: "MODEL" | "CODE" | "ASSET"; size: bigint; encryptedSize: bigint; chunkSize: number; sha256Plain: string; sha256Encrypted: string; hosting: "PLATFORM" | "EXTERNAL"; url: string | null }[];
+  files: { id: string; path: string; role: "MODEL" | "CODE" | "ASSET"; size: bigint; encryptedSize: bigint; chunkSize: number; sha256Plain: string; sha256Encrypted: string; hosting: "PLATFORM" | "EXTERNAL" | "SOURCE"; url: string | null; source?: unknown }[];
 };
 
 function manifestVariants(pkg: ManifestSource): ManifestVariant[] | undefined {
@@ -54,7 +54,7 @@ export function buildManifest(pkg: ManifestSource, approvedAt: Date): PackageMan
     config: (pkg.config ?? {}) as Record<string, unknown>,
     files: [...pkg.files].sort((a, b) => a.path.localeCompare(b.path)).map((f) => ({
       id: f.id, path: f.path, role: f.role, size: f.size.toString(), encryptedSize: f.encryptedSize.toString(), chunkSize: f.chunkSize,
-      sha256Plain: f.sha256Plain, sha256Encrypted: f.sha256Encrypted, hosting: f.hosting, url: f.url,
+      sha256Plain: f.sha256Plain, sha256Encrypted: f.sha256Encrypted, hosting: f.hosting, url: f.url, ...(f.hosting === "SOURCE" ? { source: f.source } : {}),
     })),
     ...(variants ? { variants } : {}),
     approvedAt: approvedAt.toISOString(),

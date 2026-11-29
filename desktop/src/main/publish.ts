@@ -5,6 +5,7 @@ import { deploy } from "../../../cli/src/deploy";
 import { parseManifest } from "../../../cli/src/manifest";
 import type { Reporter } from "../../../cli/src/report";
 import { api } from "./session";
+import { listPersonal } from "./personal";
 import type { PublishForm } from "../shared/ipc";
 
 const slug = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "ia";
@@ -57,9 +58,14 @@ export async function publish(form: PublishForm, report: Reporter) {
         minVramGb: form.minVramGb || undefined,
       }).filter(([, v]) => v !== undefined),
     );
+    const personal = listPersonal();
+    const originOf = (p: string) => personal.find((m) => path.resolve(m.path) === path.resolve(p))?.origin;
+    const withSource = variants.map((v) => ({ v, source: v.fromSource !== false ? originOf(v.path) : undefined }));
     local = {
       runtime: "llama.cpp",
-      ...(variants.length === 1 ? { model: variants[0]!.path } : { variants: variants.map((v) => ({ src: v.path, label: v.label.trim() || path.basename(v.path, ".gguf") })) }),
+      ...(variants.length === 1 && !withSource[0]!.source
+        ? { model: variants[0]!.path }
+        : { variants: withSource.map(({ v, source }) => ({ src: v.path, label: v.label.trim() || path.basename(v.path, ".gguf"), ...(source ? { source } : {}) })) }),
       ...(form.hostingBaseUrl ? { hosting: { baseUrl: form.hostingBaseUrl } } : {}),
       ...(card ? { card } : {}),
       config,

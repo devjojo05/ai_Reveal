@@ -89,7 +89,7 @@ export const localSchema = z
     runtime: z.enum(["llama.cpp", "web"]),
     model: z.string().min(1).optional(),
     variants: z
-      .array(z.object({ src: z.string().min(1), label: z.string().trim().min(1).max(60), path: packagePath.optional(), description: z.string().max(200).optional(), url: z.string().url().optional() }).strict())
+      .array(z.object({ src: z.string().min(1), label: z.string().trim().min(1).max(60), path: packagePath.optional(), description: z.string().max(200).optional(), url: z.string().url().optional(), source: z.record(z.string(), z.unknown()).optional() }).strict())
       .min(1)
       .max(8)
       .optional(),

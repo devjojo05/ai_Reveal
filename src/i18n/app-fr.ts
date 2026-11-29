@@ -644,7 +644,8 @@ export const appFr = {
       founderMonths: "Durée de l'avantage fondateur (mois)",
       ambassadorBps: "Part des ambassadeurs (bps, prise sur la commission)",
       ambassadorMonths: "Durée de l'avantage ambassadeur (mois)",
-      buyerDiscount: "Réduction pour les acheteurs venus avec un code (bps, 2000 = 20 %)",
+      buyerFeeDiscount: "Frais en moins pour l'acheteur venu avec un code (% des frais, 50 = moitié)",
+      ambassadorFee: "Part de l'ambassadeur (% des frais d'origine, 30 = 0,30 sur 1 de frais)",
       statuses: { PENDING: "En attente", ACCEPTED: "Acceptées", REJECTED: "Refusées", WITHDRAWN: "Retirées" },
       tracks: { CREATOR: "Créateur fondateur", AMBASSADOR: "Ambassadeur" },
       candidate: "Candidat",
@@ -667,6 +668,8 @@ export const appFr = {
     draft: "Modèle à faire valider par un professionnel du droit avant l'ouverture commerciale.",
   },
   apiErrors: {
+    wallet_unknown: "Aucun compte avec ce wallet : la personne doit se connecter une fois.",
+    not_member: "Cette personne ne fait pas partie du programme.",
     program_closed: "Les candidatures au programme sont fermées pour le moment.",
     program_full: "Toutes les places de créateurs fondateurs sont prises.",
     application_pending: "Une candidature est déjà en attente.",

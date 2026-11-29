@@ -80,8 +80,9 @@ export interface SignedPackageFile {
   chunkSize: number;
   sha256Plain: string;
   sha256Encrypted: string;
-  hosting: "PLATFORM" | "EXTERNAL";
+  hosting: "PLATFORM" | "EXTERNAL" | "SOURCE";
   url: string | null;
+  source?: unknown;
 }
 
 export interface PackageManifest {

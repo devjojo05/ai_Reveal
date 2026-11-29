@@ -274,6 +274,33 @@ describe("IA locale : de la publication à l'exécution", () => {
     }
   });
 
+  it("livré depuis sa source d'origine : rien n'est stocké, le serveur récupère le fichier pour le vérifier", async () => {
+    process.env.ALLOW_PRIVATE_URLS = "true";
+    try {
+      const { user, product } = await localProduct();
+      const m = await makeModel("src.gguf");
+      served.set("/files/origine.gguf", m.plain);
+      const decl = { path: "model.gguf", role: "MODEL", size: m.r.size.toString(), encryptedSize: m.r.size.toString(), chunkSize: 4096, sha256Plain: m.r.sha256Plain, sha256Encrypted: m.r.sha256Plain, hosting: "SOURCE", source: { type: "url", url: `${serverUrl}/files/origine.gguf` } };
+      await expect(createPackageVersion(user.id, product.id, { version: "4.0.0", runtime: "LLAMA_CPP", contentKey: m.key.toString("base64url"), files: [{ ...decl, source: undefined }] })).rejects.toSatisfy(pkgError("validation"));
+      const pkg = await createPackageVersion(user.id, product.id, { version: "4.0.0", runtime: "LLAMA_CPP", contentKey: m.key.toString("base64url"), files: [decl] });
+      await finalizePackage(user.id, pkg.id, { startChecks: false });
+      const checked = await waitChecked(pkg.id);
+      expect(checked.status).toBe("APPROVED");
+      expect(checkOf(checked, "integrity:model.gguf")?.detail).toMatch(/source d'origine/);
+      await expect(fileForDownload(user.id, pkg.files[0]!.id)).rejects.toSatisfy(pkgError("file_from_source"));
+      const manifest = JSON.parse((await db.modelPackage.findUniqueOrThrow({ where: { id: pkg.id } })).signedManifest!);
+      expect(manifest.files[0].hosting).toBe("SOURCE");
+      expect(manifest.files[0].source.url).toBe(`${serverUrl}/files/origine.gguf`);
+
+      served.set("/files/autre.gguf", buildTinyModel({ seed: 99 }));
+      const bad = await createPackageVersion(user.id, product.id, { version: "4.0.1", runtime: "LLAMA_CPP", contentKey: m.key.toString("base64url"), files: [{ ...decl, source: { type: "url", url: `${serverUrl}/files/autre.gguf` } }] });
+      await finalizePackage(user.id, bad.id, { startChecks: false });
+      expect((await waitChecked(bad.id)).status).toBe("CHECK_FAILED");
+    } finally {
+      delete process.env.ALLOW_PRIVATE_URLS;
+    }
+  });
+
   it("valide la déclaration : modèles GGUF, variantes, tailles cohérentes, version unique, produit local", async () => {
     const { user, product } = await localProduct();
     const m = await makeModel("v.gguf");

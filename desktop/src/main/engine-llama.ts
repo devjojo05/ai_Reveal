@@ -116,6 +116,10 @@ export async function promptLlama(sessionId: string, text: string, onToken: (t: 
   if (!s) throw new Error("session_closed");
   s.abort = new AbortController();
   const g = effective(s, params);
+  if (promptFormat(s.model)) {
+    const keep = s.chat.getChatHistory().filter((m) => m.type === "system");
+    s.chat.setChatHistory(keep);
+  }
   try {
     const answer = await s.chat.prompt(text, {
       temperature: g.temperature,

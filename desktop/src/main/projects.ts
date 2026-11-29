@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ConvertPlan, Generation, Prefill, Source } from "../shared/ipc";
 import { archSupported, convertToGguf, type HfConfig } from "./convert";
+import { materialize, type FileSource } from "../../../src/lib/packages/source";
 import { gpuInfo, ramGb } from "./engine-llama";
 import { addGeneratedModel, readMeta } from "./personal";
 import * as store from "./store";
@@ -264,6 +265,8 @@ export async function prepare(id: string, onProgress: (p: PrepareProgress) => vo
   const slug = plan.name.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 40) || "modele";
   try {
     let outFile: string;
+    let origin: FileSource | undefined;
+    let sha256: string | undefined;
     if (plan.mode === "gguf") {
       const file = await pickGguf(plan.files);
       if ((await freeBytes(personal)) < file.size * 1.05 + 200 * 2 ** 20) throw new Error("disk_full");
@@ -271,6 +274,25 @@ export async function prepare(id: string, onProgress: (p: PrepareProgress) => vo
       const tmp = await download(file, work, controller.signal, (n) => onProgress({ id, stage: "download", done: (done += n), total: file.size }));
       outFile = path.join(personal, `${slug}-${id.slice(0, 8)}.gguf`);
       await rename(tmp, outFile);
+      origin = { type: "url", url: resolveUrl(file.repo, file.path) };
+    } else if (!plan.localDir) {
+      const recipe: FileSource = {
+        type: "hf-convert",
+        repo: plan.repo!,
+        revision: "main",
+        files: plan.files.map((f) => ({ path: f.path, size: f.size, sha256: f.sha256 })),
+        tokenizerRepo: plan.tokenizerFiles[0] && plan.tokenizerFiles[0].repo !== plan.repo ? plan.tokenizerFiles[0].repo : null,
+        tokenizerFiles: plan.tokenizerFiles.map((f) => ({ path: f.path, size: f.size, sha256: f.sha256 })),
+        name: plan.name,
+        license: plan.prefill.license,
+        prompt: plan.prompt ?? null,
+      };
+      const total = [...plan.files, ...plan.tokenizerFiles].reduce((n, f) => n + f.size, 0);
+      if ((await freeBytes(work)) < total + (plan.sizeBytes ?? total) + 300 * 2 ** 20) throw new Error("disk_full");
+      outFile = path.join(personal, `${slug}-${id.slice(0, 8)}.gguf`);
+      const r = await materialize(recipe, outFile, { workDir: work, signal: controller.signal, onProgress: (p) => onProgress({ id, ...p }) });
+      origin = recipe;
+      sha256 = r.sha256;
     } else {
       const downloads = [...plan.files, ...plan.tokenizerFiles];
       const total = downloads.reduce((n, f) => n + f.size, 0);
@@ -290,7 +312,7 @@ export async function prepare(id: string, onProgress: (p: PrepareProgress) => vo
       });
     }
     const meta = await readMeta(outFile).catch(() => null);
-    const model = await addGeneratedModel(outFile, plan.name, meta ?? undefined, plan.repo ? `https://huggingface.co/${plan.repo}` : undefined);
+    const model = await addGeneratedModel(outFile, plan.name, meta ?? undefined, plan.repo ? `https://huggingface.co/${plan.repo}` : undefined, origin, sha256, plan.prefill.generation);
     plans.delete(id);
     const imports = path.join(store.modelsDir(), "imports");
     if (plan.fromArchive && plan.folder && path.resolve(plan.folder).startsWith(imports + path.sep)) {

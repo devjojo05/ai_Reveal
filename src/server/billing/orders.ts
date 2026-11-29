@@ -4,7 +4,7 @@ import { audit } from "../audit";
 import { getSetting } from "../settings";
 import { emitEvent } from "../developers/events";
 import { computeSplit, isCurrency } from "@/lib/money";
-import { commissionFor, platformAffiliateBpsFor, referralDiscountBpsFor } from "../program/program";
+import { applyReferralFee, commissionFor, platformAffiliateBpsFor, referralTerms } from "../program/program";
 import { addDays, addInterval, isCrypto, priceOrder, PricingError } from "@/lib/pricing";
 import { accounts, post, type Tx } from "./ledger";
 import { issueInvoice } from "./invoices";
@@ -114,10 +114,12 @@ export async function createOrder(buyerId: string, input: CreateOrderInput): Pro
       ? buyer.referredBy.referrerId
       : null;
 
-  const refBps = referrerId && price.total > 0n ? await referralDiscountBpsFor(referrerId) : 0;
-  if (refBps > 0) {
-    const extra = (price.total * BigInt(refBps)) / 10_000n;
-    price = { ...price, discount: price.discount + extra, total: price.total - extra };
+  let commissionBps = await commissionFor(plan.product.creator.userId);
+  const terms = referrerId && price.total > 0n ? await referralTerms(referrerId) : null;
+  if (terms && terms.discountPct > 0) {
+    const r = applyReferralFee(price.total, commissionBps, terms.discountPct);
+    price = { ...price, discount: price.discount + r.cut, total: r.total };
+    commissionBps = r.commissionBps;
   }
 
   const order = await db.order.create({
@@ -136,7 +138,7 @@ export async function createOrder(buyerId: string, input: CreateOrderInput): Pro
       discountCodeId: discount?.id,
       referrerId,
       provider,
-      commissionBps: await commissionFor(plan.product.creator.userId),
+      commissionBps,
       isRenewal: Boolean(input.renewSubscriptionId),
       expiresAt: provider === "FREE" ? null : new Date(Date.now() + ORDER_TTL.SOLANA),
     },
