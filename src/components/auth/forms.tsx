@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import bs58 from "bs58";
@@ -85,9 +84,6 @@ export function WalletLogin({ next }: { next?: string }) {
       )}
       <p className="text-xs text-muted-foreground">{W.firstTime}</p>
       <p className="text-xs text-muted-foreground">{t.dash.seedWarning}</p>
-      <p className="text-xs text-muted-foreground">
-        <Link href="/legal/terms" className="underline underline-offset-4">{W.terms}</Link>
-      </p>
     </div>
   );
 }

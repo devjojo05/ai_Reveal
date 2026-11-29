@@ -13,8 +13,6 @@ export async function SiteFooter() {
         <nav className="flex flex-wrap gap-4">
           <Link href="/download" className="hover:text-foreground">{t.site.download}</Link>
           <Link href="/download#developpeurs" className="hover:text-foreground">{t.nav2.developers}</Link>
-          <Link href="/legal/terms" className="hover:text-foreground">{t.legal.terms}</Link>
-          <Link href="/legal/privacy" className="hover:text-foreground">{t.legal.privacy}</Link>
         </nav>
         {cluster !== "mainnet-beta" && <p>{t.footer.devnet}</p>}
       </div>
