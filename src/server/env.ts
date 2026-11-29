@@ -18,7 +18,6 @@ export type Env = z.infer<typeof schema>;
 
 let cached: Env | null = null;
 
-/** Variables d'environnement validées (erreur explicite au premier accès si invalides). */
 export function env(): Env {
   if (cached) return cached;
   const parsed = schema.safeParse(process.env);

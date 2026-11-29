@@ -1,11 +1,3 @@
-/**
- * PostgreSQL embarqué pour le développement local (aucune installation requise).
- *
- *   npm run db:start   → démarre PostgreSQL sur le port 5433 (Ctrl+C pour arrêter)
- *
- * Les données sont conservées dans `.data/postgres`. En production, utilisez un
- * PostgreSQL managé et renseignez simplement DATABASE_URL.
- */
 import EmbeddedPostgres from "embedded-postgres";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +15,6 @@ async function main() {
     password,
     port,
     persistent: true,
-    // UTF-8 obligatoire : la plateforme est internationale (toutes langues, émojis).
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
   });
 
@@ -38,7 +29,6 @@ async function main() {
       await pg.createDatabase(db);
       console.log(`Base « ${db} » créée.`);
     } catch {
-      /* la base existe déjà */
     }
   }
 

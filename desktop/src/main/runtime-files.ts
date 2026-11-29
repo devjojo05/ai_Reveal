@@ -5,13 +5,6 @@ import { decryptFile } from "../../../src/lib/packages/format";
 import type { PackageManifest } from "../../../src/lib/packages/signing";
 import { encryptedPath } from "./downloads";
 
-/**
- * Fichiers déchiffrés le temps de l'exécution, dans le dossier privé de l'app ; supprimés à la
- * fermeture de la session d'IA, à la fermeture de l'app, et au démarrage suivant (si l'app a été
- * interrompue). Sur le disque, en dehors de l'exécution, les modèles restent chiffrés.
- * Protection dissuasive : un utilisateur déterminé peut copier le fichier pendant l'exécution.
- */
-
 const root = () => path.join(app.getPath("userData"), "runtime");
 export const runtimeDir = (packageId: string) => path.join(root(), packageId);
 

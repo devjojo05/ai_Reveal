@@ -22,10 +22,8 @@ export function SettingsForm({ initial, canWrite }: { initial: Settings; canWrit
   const [signupEnabled, setSignupEnabled] = useState(initial["signup.enabled"]);
   const [status, setStatus] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
-  // Saisie en % avec au plus 2 décimales → points de base entiers (0 à 5000).
   const bps = /^\d{1,2}([.,]\d{1,2})?$/.test(percent.trim()) ? Math.round(Number(percent.replace(",", ".")) * 100) : NaN;
   const bpsValid = Number.isInteger(bps) && bps >= 0 && bps <= 5000;
-  // Exemple sur une vente de 100 USDC (6 décimales : 100 000 000 unités mineures).
   const example = bpsValid ? computeSplit({ gross: 100_000_000n, commissionBps: bps }) : null;
   const L = intlLocale(locale);
 

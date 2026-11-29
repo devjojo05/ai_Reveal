@@ -15,11 +15,6 @@ interface Msg {
 
 type RunResult = { output: { type: "text"; text: string } | { type: "json"; data: unknown } };
 
-/**
- * Démonstration interactive : chaque message est réellement exécuté par l'IA
- * du créateur (connecteur configuré). Rien n'est simulé : en cas d'erreur du
- * fournisseur, l'erreur est affichée telle quelle.
- */
 export function Playground({ endpoint, mode, hint }: { endpoint: string; mode: "playground" | "paid" | "owner"; hint: string }) {
   const { t } = useI18n();
   const [messages, setMessages] = useState<Msg[]>([]);

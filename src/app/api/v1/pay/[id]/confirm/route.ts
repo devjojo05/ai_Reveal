@@ -4,11 +4,6 @@ import { confirmSolanaPayment } from "@/server/payments/solana";
 import { verifyPayToken } from "@/server/payments/pay-link";
 import { rateLimit } from "@/server/rate-limit";
 
-/**
- * POST /api/v1/pay/:id/confirm?t=… — { signature } : vérification on-chain d'un paiement fait depuis
- * le lien de paiement (app de bureau). Le jeton du lien remplace la session ; rien n'est accordé
- * avant la finalisation de la transaction.
- */
 export const POST = route<{ params: Promise<{ id: string }> }>(async (req, ctx) => {
   const { id } = await ctx.params;
   if (!verifyPayToken(id, req.nextUrl.searchParams.get("t"))) return apiError("not_found", 404);

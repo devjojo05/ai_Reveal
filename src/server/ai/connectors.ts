@@ -3,11 +3,6 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { ConnectorKind } from "@prisma/client";
 import { assertPublicUrl, guardedFetch } from "./url-guard";
 
-/**
- * Couche universelle d'exécution. Chaque type de connecteur implémente la même
- * interface : ajouter un fournisseur = ajouter un pilote, sans toucher au reste.
- */
-
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -30,7 +25,6 @@ export interface ConnectorRuntime {
   model: string | null;
   secret: string | null;
   timeoutMs: number;
-  /** Tarifs connus du fournisseur, en micro-USD par million de jetons. */
   pricing?: { inputMicrosPerMTok: bigint; outputMicrosPerMTok: bigint } | null;
 }
 
@@ -52,7 +46,6 @@ export interface Driver {
 
 function costFrom(pricing: ConnectorRuntime["pricing"], inTok?: number, outTok?: number): bigint | null {
   if (!pricing || inTok == null || outTok == null) return null;
-  // Arrondi supérieur : on ne sous-estime jamais un coût.
   const total = BigInt(inTok) * pricing.inputMicrosPerMTok + BigInt(outTok) * pricing.outputMicrosPerMTok;
   return (total + 999_999n) / 1_000_000n;
 }
@@ -65,8 +58,6 @@ async function readJson(res: Response): Promise<unknown> {
     throw new ConnectorError("bad_response", `Réponse non JSON (HTTP ${res.status})`);
   }
 }
-
-/* ─── API compatible OpenAI (OpenAI, Mistral, Groq, Together, Ollama, vLLM…) ─── */
 
 const openAiCompatible: Driver = {
   async run(rt, cfg, input) {
@@ -99,11 +90,8 @@ const openAiCompatible: Driver = {
   },
 };
 
-/* ─── Anthropic (SDK officiel) ─────────────────────────────────────── */
-
 export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 
-/** Tarifs publics Anthropic (micro-USD par million de jetons), pour estimer le coût réel. */
 export const ANTHROPIC_PRICING: Record<string, { in: bigint; out: bigint }> = {
   "claude-fable-5-2": { in: 8_000_000n, out: 40_000_000n },
   "claude-opus-5-5": { in: 4_000_000n, out: 20_000_000n },
@@ -113,7 +101,6 @@ export const ANTHROPIC_PRICING: Record<string, { in: bigint; out: bigint }> = {
   "claude-haiku-5-5": { in: 100_000n, out: 500_000n },
 };
 
-/** Modèles qui acceptent le repli automatique côté serveur en cas de refus. */
 const FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
 
 const anthropicDriver: Driver = {
@@ -154,8 +141,6 @@ const anthropicDriver: Driver = {
     };
   },
 };
-
-/* ─── Serveur du créateur (HTTP signé HMAC) ────────────────────────── */
 
 export function signRequest(secret: string, timestamp: number, body: string) {
   return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
@@ -201,7 +186,6 @@ const DRIVERS: Record<ConnectorKind, Driver> = {
   OPENAI_COMPATIBLE: openAiCompatible,
   ANTHROPIC: anthropicDriver,
   HTTP_WEBHOOK: webhookDriver,
-  // Fournisseur partenaire : même protocole, clé et tarifs fournis par la plateforme.
   PLATFORM_PROVIDER: openAiCompatible,
 };
 

@@ -6,7 +6,6 @@ import { useToast } from "./toast";
 import { t } from "./i18n";
 import { Alert, Button, Input, Select, Textarea } from "./ui";
 
-/** Session ouverte par le processus principal (IA installée, ou essai d'un modèle avant publication). */
 export interface ChatSession {
   sessionId: string;
   runtime: "LLAMA_CPP" | "WEB";
@@ -26,10 +25,6 @@ const LABELS = (): Record<Exclude<Adjustable, "systemPrompt">, { label: string; 
   seed: { label: t("Graine (reproductible)", "Seed (reproducible)"), hint: t("Même graine = même réponse", "Same seed = same answer"), min: 0, max: 2_147_483_647, step: 1 },
 });
 
-/**
- * Conversation avec une IA locale : suggestions de départ, préréglages (personnalités), réglages
- * autorisés par le développeur, nouvelle conversation, réponses texte, JSON, image ou son.
- */
 export function Chat({ session, emptyText }: { session: ChatSession; emptyText?: string }) {
   const ui = session.ui;
   const toast = useToast();
@@ -40,7 +35,6 @@ export function Chat({ session, emptyText }: { session: ChatSession; emptyText?:
   const [error, setError] = useState<string | null>(null);
   const [preset, setPreset] = useState(ui?.presets[0]?.id ?? "");
   const [params, setParams] = useState<GenerationParams>(() => Object.fromEntries(Object.entries(ui?.defaults ?? {}).filter(([k, v]) => k !== "systemPrompt" && v !== undefined)) as GenerationParams);
-  // Seuls les réglages modifiés par l'utilisateur sont envoyés : sinon ceux du paquet et du mode s'appliquent.
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
   const [customPrompt, setCustomPrompt] = useState(ui?.defaults.systemPrompt ?? "");
   const [showSettings, setShowSettings] = useState(false);
@@ -122,7 +116,6 @@ export function Chat({ session, emptyText }: { session: ChatSession; emptyText?:
                 disabled={busy}
                 onChange={(e) => {
                   setPreset(e.target.value);
-                  // Température du mode affichée, sauf si l'utilisateur a choisi la sienne.
                   const t = ui.presets.find((p) => p.id === e.target.value)?.temperature;
                   if (!touched.has("temperature")) setParams((p) => ({ ...p, temperature: t }));
                   void reset(e.target.value);

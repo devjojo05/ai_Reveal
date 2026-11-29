@@ -37,7 +37,7 @@ npm run db:start
 
 # Terminal 2 : schéma des bases, données de démarrage, puis application
 npm run db:setup
-npm run db:seed        # catégories + boutique de démonstration (facultatif)
+npm run db:seed        # catégories
 npm run dev
 
 # Terminal 3 : tâches de fond (contrôles des paquets, rappels, rattrapage Solana…)
@@ -59,7 +59,6 @@ npm run admin:promote -- <adresse publique de votre wallet>
 ```
 
 - **E-mail** : facultatif, il sert uniquement aux reçus et aux rappels (Tableau de bord → Sécurité). Sans SMTP, les e-mails ne sont pas envoyés : ils apparaissent sur http://localhost:3000/dev/mailbox, page inaccessible en production.
-- **IA de démonstration** : `npx tsx scripts/demo-local.ts create <modèle.gguf> <dossier>` crée un créateur de démonstration et un projet ; publiez-le avec la CLI, puis validez-le avec `… approve <dossier>`. L'offre est gratuite et marquée « démonstration ».
 - **Paiements** : renseignez `PLATFORM_TREASURY_ADDRESS` (adresse publique de la trésorerie) pour activer les paiements Solana Devnet. Voir [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Publier une IA
@@ -96,7 +95,6 @@ Guides : [docs/BUREAU.md](docs/BUREAU.md) (app de bureau, sécurité des modèle
 | `npm run test:e2e` | Parcours de bout en bout (serveur lancé avec `ALLOW_PRIVATE_URLS=true npm start`) |
 | `npm run typecheck` | Vérification TypeScript |
 | `npm run admin:promote -- <wallet> [ADMIN\|SUPER_ADMIN]` | Attribuer un rôle d'administration |
-| `cargo test --manifest-path programs/aimarket/Cargo.toml` | Tests du programme Solana (Anchor) |
 
 ## Ce que contient l'application
 

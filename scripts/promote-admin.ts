@@ -1,12 +1,3 @@
-/**
- * Attribue un rôle d'administration à un compte existant.
- *
- *   npm run admin:promote -- <adresse de wallet>         → SUPER_ADMIN
- *   npm run admin:promote -- <adresse de wallet> ADMIN   → ADMIN
- * (une adresse e-mail confirmée du compte fonctionne aussi)
- *
- * Seul moyen de créer le premier super administrateur (aucune route web ne le permet).
- */
 import "dotenv/config";
 import { PrismaClient, type Role } from "@prisma/client";
 

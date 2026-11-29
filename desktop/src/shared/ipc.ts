@@ -1,8 +1,3 @@
-/**
- * Contrat entre l'interface (renderer, sans accès au système) et le processus principal.
- * Seuls ces canaux et événements traversent le pont du preload.
- */
-
 export const CHANNELS = [
   "app:info",
   "app:open",
@@ -73,18 +68,14 @@ export interface AppInfo {
   gpu: { backend: string; vramGb: number | null; devices: string[] } | null;
   ramGb: number;
   signingConfigured: boolean;
-  /** Chiffrement du système (DPAPI) disponible pour protéger les clés de ce PC. */
   encryptionAvailable: boolean;
-  /** App installée (débogage et fichiers de test désactivés). */
   packaged: boolean;
 }
 
 export type InstallState = "none" | "downloading" | "verifying" | "installed" | "error";
 
-/** Badge de vérification : orange (automatique) ou vert (vérifiée aussi par l'équipe). */
 export type Verification = "auto" | "manual" | null;
 
-/** Variante d'un modèle (quantification) : l'app conseille celle qui convient à ce PC. */
 export interface VariantChoice {
   fileId: string;
   label: string;
@@ -97,7 +88,6 @@ export interface VariantChoice {
   downloaded: boolean;
 }
 
-/** Fiche du modèle publiée par le développeur. */
 export interface ModelCard {
   license?: string;
   licenseUrl?: string;
@@ -136,7 +126,6 @@ export interface RunOutput {
   data?: unknown;
 }
 
-/** Réglages de génération qu'un utilisateur peut modifier (si le développeur l'autorise). */
 export const ADJUSTABLE = ["temperature", "topP", "topK", "minP", "repeatPenalty", "maxTokens", "seed", "systemPrompt"] as const;
 export type Adjustable = (typeof ADJUSTABLE)[number];
 
@@ -150,10 +139,8 @@ export interface GenerationParams {
   seed?: number;
 }
 
-/** Ce que l'interface d'exécution affiche pour une IA llama.cpp. */
 export interface RunUi {
   starters: string[];
-  /** Modes : température propre au mode (ou celle du paquet). */
   presets: { id: string; label: string; temperature?: number }[];
   adjustable: Adjustable[];
   defaults: GenerationParams & { systemPrompt?: string };
@@ -166,7 +153,6 @@ export interface PublishForm {
   description: string;
   type: string;
   runtime: "llama.cpp" | "web";
-  /** Un ou plusieurs fichiers GGUF (variantes), choisis dans la boîte de dialogue. */
   variants?: { path: string; label: string }[];
   folder?: string;
   entry?: string;
@@ -178,7 +164,6 @@ export interface PublishForm {
   userAdjustable?: Adjustable[];
   presets?: { id: string; label: string; systemPrompt: string }[];
   starters?: string[];
-  /** Schéma JSON des réponses (texte JSON saisi dans le formulaire). */
   jsonSchema?: string;
   card?: ModelCard;
   minVramGb?: number;
@@ -190,7 +175,6 @@ export interface PublishForm {
   submit: boolean;
 }
 
-/** Modèle personnel (ajouté par l'utilisateur, non publié, non vérifié). */
 export interface PersonalModelInfo {
   id: string;
   name: string;
@@ -203,7 +187,6 @@ export interface PersonalModelInfo {
   meta?: ModelMeta;
 }
 
-/** Lu dans l'en-tête d'un fichier GGUF. */
 export interface ModelMeta {
   name: string | null;
   architecture: string | null;
@@ -213,7 +196,6 @@ export interface ModelMeta {
   hasChatTemplate: boolean;
 }
 
-/** Fichiers glissés dans la fenêtre : chemins réels, obtenus par le pont (jamais saisis par la page). */
 export interface DroppedFile {
   path: string;
   size: number;

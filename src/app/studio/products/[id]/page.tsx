@@ -161,7 +161,6 @@ export default async function ProductEditor({ params }: { params: Promise<{ id: 
   );
 }
 
-/** Les paramètres de version sont envoyés dans `config` : le formulaire générique les regroupe. */
 function VersionConfigFields({ t }: { t: Parameters<typeof PlanFields>[0]["t"] }) {
   const S = t.studio;
   return (

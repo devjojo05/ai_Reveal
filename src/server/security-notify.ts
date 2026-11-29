@@ -4,11 +4,6 @@ import { sendEmail } from "./mail";
 import { env } from "./env";
 import { brand } from "@/config/brand";
 
-/**
- * Alertes de sécurité : chaque changement qui donne un nouvel accès au compte ou à son argent est
- * signalé par e-mail (si une adresse vérifiée est renseignée) et journalisé. Un utilisateur dont la
- * session a été volée l'apprend immédiatement.
- */
 export type SecurityEvent = "wallet_linked" | "payout_wallet_changed" | "api_key_created" | "device_approved";
 
 const TEXT: Record<SecurityEvent, { fr: string; en: string }> = {

@@ -1,7 +1,6 @@
 import { format, intlLocale, type Dictionary, type Locale } from "@/i18n";
 import { formatAmount, isCurrency } from "./money";
 
-/** Formate un montant stocké (BigInt ou chaîne) dans sa devise. */
 export function money(amount: bigint | string | number, currency: string, locale: Locale): string {
   const v = typeof amount === "bigint" ? amount : BigInt(amount);
   return isCurrency(currency) ? formatAmount(v, currency, intlLocale(locale)) : `${v} ${currency}`;
@@ -15,7 +14,6 @@ export interface PlanPriceLike {
   unitName?: string;
 }
 
-/** « 9,90 USDC/mois », « Gratuit », « 0,02 USDC/requête »… */
 export function planPrice(p: PlanPriceLike, t: Dictionary, locale: Locale): string {
   if (p.kind === "FREE") return t.market.free;
   const amount = money(p.priceAmount, p.currency, locale);

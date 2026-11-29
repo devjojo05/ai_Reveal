@@ -30,7 +30,6 @@ describe("connexion de la CLI (device flow)", () => {
     expect(start.verificationUriComplete).toContain(`/cli/authorize?code=${start.userCode}`);
     expect(await pollDeviceLogin(start.deviceCode)).toEqual({ status: "pending", interval: 3 });
 
-    // Le code se saisit sans tiret ni majuscules.
     expect((await findPendingRequest(start.userCode.replace("-", "").toLowerCase()))?.clientName).toBe("portable-ada (win32)");
 
     await decideDeviceLogin(user.id, start.userCode, true);
@@ -39,7 +38,6 @@ describe("connexion de la CLI (device flow)", () => {
     const apiKey = (r as { apiKey: string }).apiKey;
     expect(apiKey).toMatch(/^aim_/);
 
-    // Remise unique : la clé chiffrée est effacée du serveur.
     expect(await pollDeviceLogin(start.deviceCode)).toEqual({ status: "expired" });
     const stored = await db.cliDeviceRequest.findFirstOrThrow({ where: { userCode: start.userCode } });
     expect(stored.status).toBe("CONSUMED");
@@ -191,7 +189,6 @@ describe("rappels de renouvellement", () => {
     expect(mails[0]!.subject).toContain(product.name);
     expect(mails[0]!.status).toBe("NOT_CONFIGURED");
 
-    // Période renouvelée : un nouveau rappel pour la nouvelle échéance.
     await db.subscription.update({ where: { id: s1.id }, data: { currentPeriodEnd: new Date(soon.getTime() + 12 * 3600_000) } });
     expect(await sendRenewalReminders()).toBe(1);
   });

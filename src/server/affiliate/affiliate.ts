@@ -2,15 +2,6 @@ import { db } from "../db";
 import { accounts, post } from "../billing/ledger";
 import { generateToken } from "../crypto/tokens";
 
-/**
- * Programme d'affiliation. Protections anti-fraude :
- *  - pas d'auto-parrainage (même compte) ni de parrainage du vendeur par lui-même ;
- *  - le parrainage ne s'attache qu'à un compte NOUVEAU, au moment de l'inscription ;
- *  - les commissions restent « en attente » pendant la fenêtre de remboursement,
- *    et sont annulées si la commande est remboursée ;
- *  - un compte ne peut être parrainé qu'une fois.
- */
-
 export const REF_COOKIE = "aim_ref";
 
 export async function getOrCreateReferralCode(userId: string) {
@@ -22,7 +13,6 @@ export async function getOrCreateReferralCode(userId: string) {
     try {
       return await db.referralCode.create({ data: { userId, code } });
     } catch {
-      /* collision improbable : nouvel essai */
     }
   }
   throw new Error("referral_code_generation_failed");
@@ -33,7 +23,6 @@ export async function recordClick(code: string): Promise<boolean> {
   return count === 1;
 }
 
-/** Appelé à l'inscription : rattache le nouveau compte à son parrain. */
 export async function attachReferral(newUserId: string, code: string | null | undefined) {
   if (!code) return null;
   const ref = await db.referralCode.findUnique({ where: { code: code.toUpperCase() } });
@@ -47,7 +36,6 @@ export async function attachReferral(newUserId: string, code: string | null | un
   }
 }
 
-/** Tâche périodique : rend disponibles les commissions dont la fenêtre de remboursement est passée. */
 export async function releaseCommissions(now = new Date()): Promise<number> {
   const due = await db.affiliateCommission.findMany({
     where: { status: "PENDING", availableAt: { lte: now }, order: { status: "PAID" } },
@@ -59,7 +47,6 @@ export async function releaseCommissions(now = new Date()): Promise<number> {
   return due.length;
 }
 
-/** Versement d'une commission disponible (effectué par l'admin ; écriture au registre). */
 export async function markCommissionPaid(commissionId: string, method: string, reference: string) {
   return db.$transaction(async (tx) => {
     const c = await tx.affiliateCommission.findUnique({ where: { id: commissionId } });

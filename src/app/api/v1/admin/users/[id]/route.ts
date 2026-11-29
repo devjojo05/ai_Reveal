@@ -4,7 +4,6 @@ import { setRole, setUserStatus } from "@/server/admin/admin";
 import { hasPermission } from "@/lib/rbac";
 import { AdminError } from "@/server/admin/admin";
 
-/** PATCH /api/v1/admin/users/:id — { status, reason? } ou { role, grant }. */
 export const PATCH = authed({ permission: "admin.users.manage", elevated: true }, async ({ user, params, body }) => {
   const b = z.object({
     status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),

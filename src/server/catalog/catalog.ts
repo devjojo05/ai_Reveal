@@ -19,7 +19,6 @@ export const searchSchema = z.object({
   sort: z.enum(SORTS).default("popular"),
   page: z.coerce.number().int().min(1).max(500).default(1),
   creatorId: z.string().optional(),
-  /** LOCAL : IA exécutées sur le PC de l'acheteur (catalogue de l'app de bureau). */
   delivery: z.enum(["REMOTE", "LOCAL"]).optional(),
 });
 export type SearchParams = z.infer<typeof searchSchema>;
@@ -41,10 +40,6 @@ export const productCardSelect = {
 
 export type ProductCard = Prisma.ProductGetPayload<{ select: typeof productCardSelect }>;
 
-/**
- * Recherche du catalogue : plein texte PostgreSQL (multilingue, tolérant aux
- * préfixes) + filtres + tris. Seuls les produits publiés sont visibles.
- */
 export async function searchProducts(params: SearchParams) {
   const where: Prisma.ProductWhereInput = { status: "PUBLISHED" };
   if (params.creatorId) where.creatorId = params.creatorId;
@@ -100,9 +95,8 @@ export async function searchProducts(params: SearchParams) {
   ]);
 
   let items = rows;
-  // Tris calculés (prix d'entrée, note moyenne pondérée) appliqués en mémoire sur l'ensemble filtré.
   if (params.sort === "rating") {
-    const score = (p: ProductCard) => (p.ratingSum + 3 * 2) / (p.ratingCount + 2); // moyenne bayésienne
+    const score = (p: ProductCard) => (p.ratingSum + 3 * 2) / (p.ratingCount + 2);
     items = [...rows].sort((a, b) => score(b) - score(a));
   } else if (params.sort.startsWith("price")) {
     const entry = (p: ProductCard) => Number(p.plans[0]?.priceAmount ?? 0n);
@@ -118,10 +112,6 @@ export async function searchProducts(params: SearchParams) {
   };
 }
 
-/**
- * Badge de vérification d'une IA publiée : « auto » (orange) = validée par la vérification automatique ;
- * « manual » (vert) = vérifiée en plus par l'équipe. Chaque nouvelle version repart en orange.
- */
 export function verificationOf(activeVersion: { manualVerifiedAt: Date | null } | null | undefined): "auto" | "manual" | null {
   if (!activeVersion) return null;
   return activeVersion.manualVerifiedAt ? "manual" : "auto";
@@ -148,7 +138,6 @@ export async function getProductPage(slug: string, viewerId?: string | null) {
   return { product, isOwner };
 }
 
-/** Comptabilise une vue (une par utilisateur et par jour au maximum dans les tendances). */
 export async function recordView(productId: string, userId?: string | null) {
   if (userId) {
     const prev = await db.viewHistory.findUnique({ where: { userId_productId: { userId, productId } } });
@@ -182,10 +171,6 @@ export const reviewSchema = z.object({
   body: z.string().trim().min(10).max(4000),
 });
 
-/**
- * Avis : réservés aux utilisateurs ayant (eu) un droit d'accès au produit,
- * ce qui en fait des « avis vérifiés ». Un avis par utilisateur, modifiable.
- */
 export async function upsertReview(userId: string, productId: string, raw: unknown) {
   const data = reviewSchema.parse(raw);
   const product = await db.product.findUniqueOrThrow({ where: { id: productId }, include: { creator: true } });
@@ -210,7 +195,6 @@ export async function upsertReview(userId: string, productId: string, raw: unkno
   });
 }
 
-/** Recommandations : produits des catégories que l'utilisateur consulte ou possède, qu'il n'a pas encore. */
 export async function recommendationsFor(userId: string, take = 8) {
   const [views, owned] = await Promise.all([
     db.viewHistory.findMany({ where: { userId }, orderBy: { viewedAt: "desc" }, take: 30, include: { product: { select: { categoryId: true, type: true } } } }),

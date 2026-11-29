@@ -5,12 +5,6 @@ import { generateDeviceKeyPair } from "../../../src/lib/packages/sealed";
 import * as store from "./store";
 import type { UserInfo } from "../shared/ipc";
 
-/**
- * Connexion de l'app : même principe que la CLI. L'app affiche un code ; l'utilisateur l'approuve
- * avec son wallet, dans son navigateur ou depuis son téléphone (QR). L'app reçoit une clé API
- * révocable. Le wallet et la phrase de récupération ne passent jamais par l'app.
- */
-
 export function api(): Api {
   return new Api(store.getServer(), store.getApiKey());
 }
@@ -37,7 +31,7 @@ export async function startLogin(onDone: (r: { ok: boolean; user?: UserInfo; err
       if (ticket.cancel) return;
       try {
         const r = await anon.post<{ status: string; apiKey?: string }>("/api/v1/cli/token", { deviceCode: start.deviceCode }, false);
-        if (ticket.cancel) return; // annulée pendant la requête : on ne termine pas une connexion abandonnée
+        if (ticket.cancel) return;
         if (r.status === "approved" && r.apiKey) {
           const user = await finishLogin(r.apiKey);
           return onDone({ ok: true, user });
@@ -67,7 +61,6 @@ async function finishLogin(apiKey: string): Promise<UserInfo> {
   return me;
 }
 
-/** Paire de clés de l'appareil (créée une fois) et enregistrement auprès du serveur. */
 export async function ensureDevice(): Promise<string> {
   let device = store.getDevice();
   if (!device) {

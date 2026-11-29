@@ -8,7 +8,6 @@ import { formatBps } from "@/lib/money";
 
 const pillarIcons = [ShieldCheck, BadgeCheck, Cpu, Box, Wallet, WifiOff];
 
-/** Vitrine : l'application se télécharge, les IA s'exécutent sur le PC de l'utilisateur. */
 export default async function HomePage() {
   const [{ t, locale }, commissionBps] = await Promise.all([getDictionary(), getSetting("commission.standard_bps")]);
   const S = t.site;

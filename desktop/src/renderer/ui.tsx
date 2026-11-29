@@ -2,8 +2,6 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAt
 import { ShieldCheck } from "lucide-react";
 import { t } from "./i18n";
 
-/** Composants de base, noir et blanc, alignés sur le site. */
-
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 export function Button({ variant = "primary", size = "md", className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "outline" | "ghost" | "danger"; size?: "sm" | "md" }) {
@@ -113,10 +111,6 @@ export function Logo({ src, name, size = 48 }: { src: string | null; name: strin
   );
 }
 
-/**
- * Badge de vérification : orange = validée par la vérification automatique de la plateforme ;
- * vert = vérifiée en plus par l'équipe. Seules couleurs de l'app, toujours accompagnées d'un texte.
- */
 export function VerificationBadge({ level }: { level: "auto" | "manual" | null | undefined }) {
   if (!level) return null;
   const manual = level === "manual";

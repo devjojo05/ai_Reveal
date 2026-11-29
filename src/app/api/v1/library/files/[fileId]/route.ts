@@ -4,10 +4,6 @@ import { NextResponse } from "next/server";
 import { apiError, authed } from "@/server/http";
 import { fileForDownload } from "@/server/packages/library";
 
-/**
- * GET /api/v1/library/files/:fileId — fichier chiffré d'un paquet (acheteur ou créateur).
- * Reprise des téléchargements avec l'en-tête Range. Fichier hébergé par le développeur : redirection.
- */
 export const GET = authed({ apiKeyScope: "library" }, async ({ user, params, req }) => {
   const f = await fileForDownload(user.id, params.fileId!);
   if (f.redirect) return NextResponse.redirect(f.redirect, 302);

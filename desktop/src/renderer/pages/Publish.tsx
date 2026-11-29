@@ -27,7 +27,6 @@ const ADJ_LABEL = (): Record<Adjustable, string> => ({ temperature: t("Températ
 const num = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
 const slugId = (s: string, i: number) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || `mode-${i + 1}`;
 
-/** Versions d'une de vos IA : décision automatique, badge, installations, retour arrière. */
 function VersionList({ productId }: { productId: string }) {
   const [v, setV] = useState<Versions | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,11 +55,6 @@ function VersionList({ productId }: { productId: string }) {
   );
 }
 
-/**
- * Publier une IA depuis le PC. L'essentiel est visible (modèle, fiche, licence, offres) ; le
- * reste (modes, génération, JSON, hébergement…) est replié dans « Options avancées ». Le modèle
- * est chiffré ici avant l'envoi ; la plateforme le vérifie automatiquement, le signe et le publie.
- */
 export function Publish({ nav }: { nav: Nav }) {
   const isCreator = nav.info.user?.roles.includes("CREATOR") ?? false;
   const toast = useToast();
@@ -89,10 +83,6 @@ export function Publish({ nav }: { nav: Nav }) {
   const [personal, setPersonal] = useState<PersonalModelInfo[]>([]);
   const [project, setProject] = useState<ProjectInfo | null>(null);
 
-  /**
-   * Ajout de fichiers .gguf : l'en-tête de chacun est lu (nom, quantification, contexte, licence) ;
-   * le premier pré-remplit le formulaire (nom, licence, contexte, accroche) si ces champs sont vides.
-   */
   const addVariants = async (picked: { path: string; size: number; name?: string }[]) => {
     const fresh = picked.filter((p) => !variants.some((x) => x.path === p.path));
     const read = await Promise.all(fresh.map(async (p) => {
@@ -128,7 +118,6 @@ export function Publish({ nav }: { nav: Nav }) {
     }
   }
 
-  // Fichiers déposés sur la page : .gguf → variantes ; dossier de projet → publication du projet ; autre dossier → IA web.
   useEffect(() => {
     call<PersonalModelInfo[]>("personal:list").then(setPersonal, () => undefined);
     const onDrop = (e: Event) => {
@@ -181,7 +170,6 @@ export function Publish({ nav }: { nav: Nav }) {
   };
 
   const paid = plans.some((p) => p.kind !== "FREE");
-  /** Ce qui manque avant de publier : affiché tout de suite, au lieu d'une erreur après l'envoi. */
   const missing = [
     runtime === "llama.cpp" ? (!variants.length ? t("un fichier .gguf", "a .gguf file") : variants.some((v) => v.error) ? t("retirer le fichier qui n'est pas un GGUF valide", "remove the file that is not a valid GGUF") : null) : !folder ? t("le dossier de l'IA", "the AI folder") : null,
     paid && /\b(nc|non[-_ ]?commercial|research)\b/i.test(form.license) ? t("une licence commerciale (la licence non commerciale interdit les offres payantes)", "a commercial licence (a non-commercial licence forbids paid plans)") : null,
@@ -191,7 +179,6 @@ export function Publish({ nav }: { nav: Nav }) {
     !isCreator && !/^[a-z0-9][a-z0-9-]{2,29}$/.test(form.storeHandle.trim()) ? t("l'identifiant de votre boutique", "your store handle") : null,
   ].filter(Boolean) as string[];
 
-  /** Essai sur ce PC, avec exactement la configuration du formulaire (même moteur que chez les acheteurs). */
   const tryModel = async (path: string) => {
     setError(null);
     setTrialBusy(true);

@@ -1,6 +1,5 @@
 import { applyDiscount } from "./money";
 
-/** Types alignés sur Prisma, sans dépendre du client (utilisable côté navigateur). */
 export type PlanKindName = "SUBSCRIPTION" | "ONE_TIME" | "USAGE" | "FREE";
 export type IntervalName = "MONTH" | "YEAR";
 
@@ -24,7 +23,6 @@ export class PricingError extends Error {
   }
 }
 
-/** Calcule le prix d'une commande. Pur et déterministe : utilisé à l'affichage ET à l'encaissement. */
 export function priceOrder(plan: PlanLike, quantity: number, discount?: DiscountLike | null) {
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) throw new PricingError("invalid_quantity");
   if (plan.kind === "USAGE" && quantity < plan.minQuantity) throw new PricingError("quantity_below_minimum");
@@ -40,7 +38,6 @@ export function priceOrder(plan: PlanLike, quantity: number, discount?: Discount
   return { subtotal, discount: off, total: subtotal - off };
 }
 
-/** Date de fin d'une période d'abonnement (gère les fins de mois : 31 janv. + 1 mois = 28/29 févr.). */
 export function addInterval(from: Date, interval: IntervalName, count = 1): Date {
   const d = new Date(from);
   const day = d.getUTCDate();
@@ -53,6 +50,5 @@ export function addInterval(from: Date, interval: IntervalName, count = 1): Date
 
 export const addDays = (from: Date, days: number) => new Date(from.getTime() + days * 86_400_000);
 
-/** Devises acceptées : uniquement des crypto-actifs payés sur Solana. */
 export const CRYPTO = ["USDC", "SOL"] as const;
 export const isCrypto = (c: string) => (CRYPTO as readonly string[]).includes(c);

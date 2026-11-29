@@ -1,12 +1,5 @@
 @import "tailwindcss";
 
-/*
- * Thème : noir et blanc uniquement. Fond blanc, texte et traits noirs fins
- * (1 px), gris neutres pour les textes secondaires et les séparateurs
- * intérieurs. Aucune couleur : les états (succès, alerte, erreur) se
- * distinguent par l'icône, le libellé et le style du trait (plein, pointillé,
- * épais), jamais par la teinte. Mode sombre = inversion exacte.
- */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -19,7 +12,6 @@
   --border: #0a0a0a;
   --line-soft: #e2e2e2;
   --input: #0a0a0a;
-  /* Les jetons sémantiques restent (le code les utilise) mais sont monochromes. */
   --primary: #0a0a0a;
   --primary-foreground: #ffffff;
   --accent: #0a0a0a;
@@ -99,26 +91,21 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  /* Sans couleur, un lien se reconnaît à son soulignement. */
   a.text-primary {
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
   }
-  /* Cases à cocher et boutons radio en noir. */
   input[type="checkbox"],
   input[type="radio"] {
     accent-color: var(--foreground);
   }
-  /* Séparateurs intérieurs (lignes de tableau, listes) : gris léger pour la lisibilité,
-     les contours des blocs restent en trait noir fin. */
   tbody > tr,
   .divide-y > * {
     border-color: var(--line-soft) !important;
   }
 }
 
-/* Quadrillage fin pour les sections héro. */
 .grid-lines {
   background-image:
     linear-gradient(to right, color-mix(in oklab, var(--foreground) 7%, transparent) 1px, transparent 1px),
@@ -127,7 +114,6 @@
   mask-image: radial-gradient(ellipse at 50% 30%, black 25%, transparent 75%);
 }
 
-/* Ombre portée nette, en gris neutre (relief sans couleur). */
 .shadow-offset {
   box-shadow: 6px 6px 0 var(--shadow);
 }
@@ -142,7 +128,6 @@
   }
 }
 
-/* ─── Bouton et fenêtre du Wallet Adapter, alignés sur le design system ─── */
 .wallet-adapter-button {
   font-family: inherit !important;
   font-size: 14px !important;

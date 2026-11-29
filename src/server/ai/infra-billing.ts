@@ -1,12 +1,6 @@
 import { db } from "../db";
 import { accounts, post } from "../billing/ledger";
 
-/**
- * Coûts d'infrastructure des fournisseurs partenaires : la plateforme paie le
- * fournisseur, puis impute le coût réel au créateur. Agrégé par jour UTC
- * (une écriture par créateur et par jour, idempotente), en USDC :
- * 1 micro-dollar = 1 unité USDC (6 décimales), donc sans arrondi.
- */
 export async function billInfraCostsForDay(day: string): Promise<number> {
   const start = new Date(`${day}T00:00:00.000Z`);
   const end = new Date(start.getTime() + 86_400_000);

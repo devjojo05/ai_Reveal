@@ -19,10 +19,9 @@ interface InstallerInfo {
   sha256: string;
 }
 
-/** Description de l'installateur, écrite par `npm run desktop:dist` (absente tant qu'il n'est pas construit). */
 async function installer(): Promise<InstallerInfo | null> {
   try {
-    const raw = await readFile(path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "download", "aimarket-desktop.json"), "utf8");
+    const raw = await readFile(path.join( process.cwd(), "public", "download", "aimarket-desktop.json"), "utf8");
     const info = JSON.parse(raw) as InstallerInfo;
     return /^[\w .()-]+\.exe$/.test(info.file) && /^[0-9a-f]{64}$/.test(info.sha256) ? info : null;
   } catch {

@@ -1,10 +1,3 @@
-/**
- * Parcours essentiel, de bout en bout, sur un vrai serveur HTTP :
- * connexion par wallet (signature réelle ed25519), session, sécurité, admin.
- *
- *   npm run build && ALLOW_PRIVATE_URLS=true npm start   (autre terminal, base démarrée)
- *   npm run test:e2e
- */
 import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
@@ -63,7 +56,6 @@ describe("parcours essentiel", () => {
     expect(r.json.data.created).toBe(true);
     expect(r.setCookie).toMatch(/HttpOnly/i);
     expect(r.setCookie).toMatch(/SameSite=lax/i);
-    // Production : cookie __Host- (https uniquement, sans domaine, chemin /).
     expect(r.setCookie).toMatch(/^__Host-aim_session=/);
     expect(r.setCookie).toMatch(/Secure/i);
     const me = await user.call("/api/v1/me");

@@ -1,7 +1,6 @@
 import type { AppEvent, Channel } from "../shared/ipc";
 import { lang, locale, t } from "./i18n";
 
-/** Accès au processus principal (pont du preload). L'interface n'a aucun autre accès au système. */
 declare global {
   interface Window {
     aimarket: {
@@ -28,7 +27,6 @@ export const on = <T>(event: AppEvent, cb: (payload: T) => void) => window.aimar
 
 const DECIMALS: Record<string, number> = { USDC: 6, SOL: 9 };
 
-/** Montant en unités mineures → « 4,90 USDC » / « 4.90 USDC » (au moins 2 décimales, sans zéros inutiles). */
 export function money(minor: string | number, currency: string): string {
   const d = DECIMALS[currency] ?? 2;
   const s = BigInt(minor).toString().padStart(d + 1, "0");
@@ -47,7 +45,6 @@ export function bytes(n: number): string {
 export const date = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
 export const num = (n: number) => n.toLocaleString(locale());
 
-/** Messages d'erreur, dans les deux langues (codes renvoyés par le processus principal ou le serveur). */
 const MESSAGES: Record<string, [string, string]> = {
   network: ["Serveur injoignable. Vérifiez votre connexion ou l'adresse du serveur (Réglages).", "Server unreachable. Check your connection or the server address (Settings)."],
   unauthorized: ["Session expirée : reconnectez-vous.", "Session expired: please sign in again."],
@@ -92,7 +89,6 @@ const MESSAGES: Record<string, [string, string]> = {
   no_update: ["Aucune mise à jour disponible.", "No update available."],
 };
 
-/** Accès par code : ERRORS[code] renvoie le message dans la langue choisie (ou undefined). */
 export const ERRORS: Record<string, string> = new Proxy({} as Record<string, string>, {
   get: (_t, k: string) => (MESSAGES[k] ? t(MESSAGES[k][0], MESSAGES[k][1]) : undefined),
 });
@@ -104,5 +100,4 @@ export function errorText(e: unknown): string {
 
 export const serverAsset = (server: string, url: string | null | undefined) => (!url ? null : url.startsWith("/") ? `${server}${url}` : url);
 
-/** Copie dans le presse-papiers (par le processus principal : la page n'y a pas accès). */
 export const copy = (text: string) => call("app:copy", { text });

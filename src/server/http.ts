@@ -18,12 +18,6 @@ import { PackageError } from "./packages/common";
 import { hasPermission, type Permission } from "@/lib/rbac";
 import type { SessionUser } from "./auth/sessions";
 
-/**
- * Outils communs aux routes de l'API REST (/api/v1/…).
- * Format d'erreur unique : { error: { code, details?, retryAfter? } }
- * Les montants (BigInt) sont sérialisés en chaînes : aucun arrondi flottant.
- */
-
 const replacer = (_k: string, v: unknown) => (typeof v === "bigint" ? v.toString() : v);
 
 export function ok<T>(data: T, init?: ResponseInit) {
@@ -47,7 +41,6 @@ export class HttpError extends Error {
   }
 }
 
-/** Lit un corps JSON en limitant sa taille. */
 export async function readJson(req: NextRequest): Promise<unknown> {
   const type = req.headers.get("content-type") ?? "";
   if (!type.includes("application/json")) throw new HttpError(415, "unsupported_media_type");
@@ -60,10 +53,6 @@ export async function readJson(req: NextRequest): Promise<unknown> {
   }
 }
 
-/**
- * Protection CSRF des routes authentifiées par cookie : toute requête qui
- * modifie des données doit venir de notre propre origine.
- */
 export function assertSameOrigin(req: NextRequest): void {
   const allowed = new Set([new URL(env().APP_URL).origin, req.nextUrl.origin]);
   const origin = req.headers.get("origin");
@@ -75,12 +64,6 @@ export function assertSameOrigin(req: NextRequest): void {
   throw new HttpError(403, "bad_origin");
 }
 
-/**
- * Clé réseau du client pour la limitation de débit : IP hachée (on ne stocke
- * pas l'IP en clair). En production, l'application doit être derrière un
- * proxy qui renseigne X-Forwarded-For. On prend la DERNIÈRE valeur, celle
- * ajoutée par le proxy : les premières sont fournies par le client.
- */
 export function clientKey(req: NextRequest): string {
   const ip = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || req.headers.get("x-real-ip") || "local";
   return createHash("sha256").update(`ip:${ip}`).digest("hex").slice(0, 32);
@@ -124,11 +107,6 @@ function toResponse(err: unknown): Response {
   return apiError("internal_error", 500);
 }
 
-/**
- * Enveloppe une route : identifiant de requête (en-tête `x-request-id`, repris
- * dans les journaux), conversion des erreurs connues en réponses propres,
- * masquage des erreurs internes.
- */
 export function route<C>(handler: (req: NextRequest, ctx: C) => Promise<Response>) {
   return async (req: NextRequest, ctx: C): Promise<Response> => {
     const requestId = req.headers.get("x-request-id")?.slice(0, 64) || randomUUID();
@@ -144,7 +122,6 @@ export function route<C>(handler: (req: NextRequest, ctx: C) => Promise<Response
     try {
       res.headers.set("x-request-id", requestId);
     } catch {
-      /* en-têtes immuables (redirection) */
     }
     return res;
   };
@@ -157,34 +134,20 @@ interface HandlerArgs {
   user: SessionUser;
   params: Record<string, string>;
   body: unknown;
-  /** Présent si l'appel est authentifié par clé API (CLI, intégrations). */
   apiKeyId?: string;
-  /** Session confirmée par une signature du wallet il y a moins de 15 minutes (jamais vrai par clé API). */
   elevated: boolean;
 }
 
-/**
- * Action sensible décidée selon le contenu de la requête (ex. changement du wallet de réception) :
- * session navigateur confirmée par une signature récente du wallet, jamais une clé API.
- */
 export function requireElevated(a: HandlerArgs) {
   if (a.apiKeyId) throw new HttpError(403, "api_key_not_allowed");
   if (!a.elevated) throw new HttpError(401, "reauth_required");
 }
 
-/**
- * Route authentifiée : par session (cookie, avec protection CSRF sur les
- * écritures) ou, si `apiKeyScope` est indiqué, par clé API
- * (`Authorization: Bearer aim_…`) portant ce périmètre — c'est ce
- * qu'utilise l'outil en ligne de commande. Les routes d'administration ne
- * déclarent jamais de périmètre : elles restent réservées aux sessions.
- */
 export function authed(
   opts: {
     permission?: Permission;
     write?: boolean;
     apiKeyScope?: ApiScope | "any";
-    /** Action sensible : session confirmée par une signature du wallet de moins de 15 minutes, jamais par clé API. */
     elevated?: boolean;
   } | null,
   fn: (a: HandlerArgs) => Promise<unknown>,
@@ -205,7 +168,6 @@ export function authed(
       user = key.user;
       apiKeyId = key.apiKeyId;
     } else {
-      // Session navigateur : toute écriture doit venir de notre propre origine.
       if (write) assertSameOrigin(req);
       const current = await getCurrentSession();
       user = current?.user ?? null;
@@ -221,10 +183,6 @@ export function authed(
   });
 }
 
-/**
- * Adresse IP tronquée du client (IPv4 : trois premiers octets ; IPv6 : trois premiers groupes),
- * affichée à l'utilisateur pour repérer une demande qui ne vient pas de chez lui. Jamais l'IP complète.
- */
 export function clientIpPrefix(req: NextRequest): string | null {
   const ip = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || req.headers.get("x-real-ip") || "";
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return `${ip.split(".").slice(0, 3).join(".")}.x`;
@@ -232,7 +190,6 @@ export function clientIpPrefix(req: NextRequest): string | null {
   return null;
 }
 
-/** Acteur d'un appel d'exécution : clé API (périmètre « run ») ou session navigateur. */
 export async function apiActor(req: NextRequest) {
   const header = req.headers.get("authorization");
   if (header) {

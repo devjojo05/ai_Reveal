@@ -10,7 +10,7 @@
 6. **Worker** : lancez `npm run worker` comme second processus permanent, ou `npm run worker -- --once` toutes les minutes en cron. Un verrou PostgreSQL empêche deux workers de travailler en même temps.
 7. **Proxy** : HTTPS obligatoire, avec l'en-tête `X-Forwarded-For` posé par le proxy (voir `docs/SECURITE.md`). Pour les domaines personnalisés, le domaine du créateur doit pointer (CNAME) vers votre hébergeur, avec un certificat TLS par domaine (Vercel, Caddy, Cloudflare for SaaS…).
 8. **Premier administrateur** : connectez-vous une fois avec votre wallet, puis lancez `npm run admin:promote -- <adresse de votre wallet>` avec la `DATABASE_URL` de production.
-9. **Données de démonstration** : ne lancez pas `npm run db:seed` en production, ou retirez-les ensuite avec `npm run db:seed -- --remove`.
+9. **Catégories** : `npm run db:seed` les crée (aucune donnée de démonstration).
 10. **Surveillance** : sondez `GET /api/v1/health` (200 si la base répond, 503 sinon), suivez les journaux du worker et vérifiez le badge « Registre équilibré » de l'administration.
 
 ## Passage de Solana Devnet à Mainnet (migration contrôlée)

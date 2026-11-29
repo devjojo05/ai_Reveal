@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { readUpload } from "@/server/storage/uploads";
 
-/** GET /api/v1/files/:key — image téléversée (public, immuable, sans exécution de script possible). */
 export async function GET(_req: Request, ctx: { params: Promise<{ key: string }> }) {
   const { key } = await ctx.params;
   const file = await readUpload(key);

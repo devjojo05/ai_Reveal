@@ -24,7 +24,6 @@ const LABELS = {
   },
 } as const;
 
-/** Bouton de sélection / connexion du wallet, traduit (Phantom, Solflare… détectés automatiquement). */
 export function WalletButton() {
   const { locale } = useI18n();
   return <BaseWalletMultiButton labels={LABELS[locale]} />;

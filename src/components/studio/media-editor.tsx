@@ -14,7 +14,6 @@ interface Media {
   alt?: string;
 }
 
-/** Galerie d'images et de vidéos d'un produit (URL https hébergées par le créateur ou un stockage objet). */
 export function MediaEditor({ productId, initial }: { productId: string; initial: Media[] }) {
   const { t } = useI18n();
   const S = t.studio;

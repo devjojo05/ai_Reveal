@@ -8,11 +8,6 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 
 export type ClusterName = "devnet" | "testnet" | "mainnet-beta";
 
-/**
- * Fournisseur de wallets Solana. Phantom, Solflare, Backpack… sont détectés
- * automatiquement via le standard « Wallet Standard » : aucune clé privée ne
- * transite par l'application, toutes les signatures se font dans le wallet.
- */
 export function SolanaProvider({ cluster, rpcUrl, children }: { cluster: ClusterName; rpcUrl?: string; children: ReactNode }) {
   const endpoint = useMemo(() => rpcUrl || clusterApiUrl(cluster), [cluster, rpcUrl]);
   return (

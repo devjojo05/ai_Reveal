@@ -1,8 +1,3 @@
-/**
- * Langue de l'interface (français ou anglais). Chaque texte est écrit dans les deux langues à
- * l'endroit où il s'affiche : t("Bibliothèque", "Library"). Changer de langue remonte l'interface
- * (aucune session d'IA n'est fermée).
- */
 export type Lang = "fr" | "en";
 
 function initial(): Lang {
@@ -23,5 +18,4 @@ export function setLang(l: Lang) {
   document.documentElement.lang = l;
 }
 
-/** Texte dans la langue choisie. */
 export const t = (fr: string, en: string) => (current === "fr" ? fr : en);

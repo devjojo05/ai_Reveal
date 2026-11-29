@@ -14,7 +14,6 @@ export interface ReviewSettings {
   "review.ai_model": string;
 }
 
-/** Réglages de la vérification automatique (super administrateurs ; chaque changement est audité). */
 export function ReviewSettingsForm({ initial, canWrite, models, aiConfigured }: { initial: ReviewSettings; canWrite: boolean; models: readonly string[]; aiConfigured: boolean }) {
   const { t } = useI18n();
   const R = t.adminx.pkg.settings;

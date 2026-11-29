@@ -12,7 +12,6 @@ export const metadata = { title: "Facture", robots: { index: false } };
 interface Line { label: string; quantity: number; unitAmount: string; amount: string }
 interface Parties { marketplace: string; seller: { name: string; store: string }; buyer: { name: string; email: string }; paymentMethod: string; paymentReference: string | null }
 
-/** Facture imprimable (Ctrl+P → PDF). Visible par l'acheteur, le vendeur et l'administration. */
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser(`/invoices/${id}`);

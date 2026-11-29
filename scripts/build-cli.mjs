@@ -1,5 +1,3 @@
-// Construit la CLI « aimarket » en un seul fichier ESM (Node 20+), sans dépendance à installer.
-// Sortie : cli/dist/aimarket.mjs, copiée dans public/cli/ pour être téléchargée depuis le site.
 import { build } from "esbuild";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -26,7 +24,6 @@ await build({
 await mkdir(path.join(root, "public", "cli"), { recursive: true });
 await copyFile(out, path.join(root, "public", "cli", "aimarket.mjs"));
 
-// Schéma JSON d'aimarket.json, généré depuis le même schéma que la CLI (aide dans l'éditeur).
 const schemaGen = path.join(root, "cli", "dist", "schema-gen.mjs");
 await build({ entryPoints: [path.join(root, "cli", "src", "schema.ts")], outfile: schemaGen, bundle: true, platform: "node", format: "esm", target: "node20", logLevel: "warning" });
 const { buildSchema } = await import(pathToFileURL(schemaGen).href);

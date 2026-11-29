@@ -1,11 +1,5 @@
 import { createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, type KeyObject } from "node:crypto";
 
-/**
- * Remise d'une clé de contenu à un appareil précis (« sealed box » X25519 + HKDF-SHA256 + AES-256-GCM).
- * Le serveur chiffre la clé pour la clé publique de l'appareil ; seul cet appareil, qui garde sa clé
- * privée (protégée par le système : DPAPI sous Windows), peut la déchiffrer.
- */
-
 const X25519_SPKI_PREFIX = Buffer.from("302a300506032b656e032100", "hex");
 const INFO = Buffer.from("aimarket-key-wrap-v1", "utf8");
 
@@ -40,7 +34,6 @@ function kek(shared: Buffer, epk: Buffer, dpk: Buffer) {
   return Buffer.from(hkdfSync("sha256", shared, Buffer.concat([epk, dpk]), INFO, 32));
 }
 
-/** Chiffre `secret` pour l'appareil. `context` (ex. identifiants du paquet et de l'appareil) est authentifié. */
 export function sealForDevice(secret: Buffer, devicePublicKey: string, context: string): string {
   const dpk = Buffer.from(devicePublicKey, "base64url");
   const eph = generateKeyPairSync("x25519");

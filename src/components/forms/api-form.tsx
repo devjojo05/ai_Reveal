@@ -8,12 +8,6 @@ import { api, errorMessage, fieldErrors, type ApiErrorBody } from "@/lib/api-cli
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/primitives";
 
-/**
- * Formulaire générique relié à l'API REST. Les champs sont des <input>
- * classiques ; leur attribut `data-type` indique la conversion :
- *   number | int | boolean | list (une valeur par ligne) | csv | nullable
- * Après succès : rafraîchit la page (ou redirige), et affiche `successText`.
- */
 export function ApiForm({
   endpoint,
   method = "POST",
@@ -33,12 +27,10 @@ export function ApiForm({
   submitLabel: string;
   successText?: string;
   redirectTo?: string;
-  /** Redirige vers `${redirectWithId}${data.id}` après création. */
   redirectWithId?: string;
   extra?: Record<string, unknown>;
   className?: string;
   resetOnSuccess?: boolean;
-  /** Clé de la réponse à afficher une seule fois (ex. une clé API générée). */
   onSuccessShow?: string;
 }) {
   const { t } = useI18n();
@@ -74,7 +66,6 @@ export function ApiForm({
             body[el.dataset.group] = list;
             continue;
           }
-          // Noms pointés (« config.model ») → objet imbriqué ; une valeur vide y est omise.
           if (el.name.includes(".")) {
             if (v === null || v === "") continue;
             const [head, ...rest] = el.name.split(".");
@@ -132,7 +123,6 @@ export function SecretReveal({ value }: { value: string }) {
   );
 }
 
-/** Bouton d'action unique (ex. « Approuver », « Révoquer ») avec confirmation facultative. */
 export function ActionButton({
   endpoint,
   method = "POST",
@@ -152,7 +142,6 @@ export function ActionButton({
   variant?: "default" | "outline" | "ghost" | "danger" | "secondary";
   size?: "sm" | "md";
   redirectTo?: string;
-  /** Demande une saisie (motif, référence…) envoyée sous cette clé. */
   prompt?: { key: string; label: string };
 }) {
   const { t } = useI18n();
@@ -195,7 +184,6 @@ export function ActionButton({
   );
 }
 
-/** Action sensible : reconnexion par signature du wallet, puis retour sur la page en cours. */
 export function ReauthLink() {
   const { t } = useI18n();
   const here = typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`;

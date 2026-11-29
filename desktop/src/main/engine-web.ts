@@ -4,13 +4,6 @@ import path from "node:path";
 import type { RunOutput } from "../shared/ipc";
 import { sanitizeWebOutput, webHostHtml, webSandboxCsp } from "../../../src/lib/packages/web-output";
 
-/**
- * IA « web » : le code JS/WASM du développeur s'exécute dans une fenêtre invisible au bac à sable
- * de Chromium : aucun accès aux fichiers ni au système, réseau entièrement bloqué, aucune permission
- * (caméra, micro…). Il ne voit que les fichiers de son paquet (lecture seule, protocole aimpkg://)
- * et communique uniquement par messages. Les poids peuvent utiliser WebGPU si le paquet le demande.
- */
-
 const HOST_HTML = webHostHtml;
 const CSP = webSandboxCsp("aimpkg:");
 
@@ -53,9 +46,7 @@ export async function openWeb(sessionId: string, packageId: string, dir: string,
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler(() => false);
   ses.on("will-download", (e) => e.preventDefault());
-  // Ceinture et bretelles : en plus du blocage des requêtes, tout le trafic passe par un proxy inexistant.
   await ses.setProxy({ proxyRules: "socks5://127.0.0.1:9", proxyBypassRules: "" });
-  // Réseau bloqué : seules les ressources du paquet sont servies.
   ses.webRequest.onBeforeRequest((details, cb) => cb({ cancel: !/^(aimpkg:|data:|blob:|devtools:)/.test(details.url) }));
   ses.protocol.handle("aimpkg", async (req) => {
     const url = new URL(req.url);
@@ -79,7 +70,6 @@ export async function openWeb(sessionId: string, packageId: string, dir: string,
       webgl: Boolean(config.gpu), spellcheck: false, webviewTag: false, navigateOnDragDrop: false, disableDialogs: true, safeDialogs: true,
     },
   });
-  // WebRTC : aucune connexion directe (UDP) possible, donc aucune fuite par ce canal.
   win.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
@@ -108,7 +98,6 @@ export function runWeb(sessionId: string, input: unknown): Promise<RunOutput> {
   if (!sb) return Promise.reject(new Error("session_closed"));
   const id = `r${++seq}`;
   return new Promise((resolve, reject) => {
-    // Une IA qui ne répond pas est arrêtée (boucle infinie, code bloqué).
     const timer = setTimeout(() => {
       sb.pending.delete(id);
       reject(new Error("run_timeout"));

@@ -10,11 +10,6 @@ import { loadManifest, ManifestError, MANIFEST_FILE, PRODUCT_TYPES, toDecimal } 
 import { bold, dim, kv, line, ok, table, title, warn } from "./ui";
 import { human, inspectGguf, prettyModelName } from "./inspect";
 
-/**
- * aimarket — publier et gérer ses IA depuis son ordinateur.
- * Usage : aimarket <commande> [options]   (aimarket help)
- */
-
 interface Args {
   cmd: string;
   pos: string[];
@@ -83,7 +78,6 @@ function openBrowser(url: string) {
   try {
     spawn(cmd, args as string[], { detached: true, stdio: "ignore" }).on("error", () => undefined).unref();
   } catch {
-    /* pas de navigateur : l'URL est affichée */
   }
 }
 
@@ -143,7 +137,6 @@ async function logout(a: Args) {
   const profile = url ? cfg.profiles[url] : undefined;
   let revoked = false;
   if (profile) {
-    // La clé est révoquée sur le serveur, pas seulement oubliée sur ce poste.
     revoked = await new Api(url, profile.apiKey).post("/api/v1/me/api-key/revoke").then(() => true, () => false);
     delete cfg.profiles[url];
     if (cfg.current === url) delete cfg.current;
@@ -171,7 +164,6 @@ async function init(a: Args) {
   const dir = projectDir(a);
   const exists = async (f: string) => access(path.join(dir, f)).then(() => true, () => false);
   if ((await exists(MANIFEST_FILE)) && !a.flags.force) throw new Error(`${MANIFEST_FILE} existe déjà dans ${dir}.\n      → Modifiez-le, ou recommencez avec --force pour l'écraser.`);
-  // IA locale : « aimarket init --local mon-modele.gguf », ou le seul .gguf du dossier.
   let modelFile = a.pos[0];
   const local = Boolean(a.flags.local) || Boolean(modelFile && /\.gguf$/i.test(modelFile));
   if (local && !modelFile) {
@@ -191,7 +183,6 @@ async function init(a: Args) {
   let price = typeof a.flags.price === "string" ? a.flags.price.replace(",", ".") : null;
   if (price && !/^\d+(\.\d{1,6})?$/.test(price)) throw new Error(`Prix invalide : ${price}
       → Exemple : --price 4.90 (en USDC)`);
-  // Licence non commerciale lue dans le fichier : pas d'offre payante (la vérification la refuserait).
   if (price && summary?.license && /(nc|non[-_ ]?commercial|research)/i.test(summary.license)) {
     warn(`Licence « ${summary.license} » non commerciale : offre payante ignorée, l'IA sera gratuite.`);
     price = null;
@@ -247,7 +238,6 @@ async function init(a: Args) {
   if (!(await exists("prompt.md"))) await writeFile(path.join(dir, "prompt.md"), "Tu es un assistant utile. Réponds de façon claire, précise et concise, en français sauf si l'utilisateur écrit dans une autre langue.\n", "utf8");
   if (!(await exists("README.md"))) await writeFile(path.join(dir, "README.md"), `${name} est un assistant qui fonctionne entièrement sur votre PC, sans connexion.\n\nCe qu'il fait bien :\n- …\n\nSes limites :\n- …\n`, "utf8");
   if (!local && !(await exists(".env.example"))) await writeFile(path.join(dir, ".env.example"), "# Copiez ce fichier en .env et mettez-y votre clé. .env n'est jamais envoyé tel quel :\n# la clé part chiffrée vers le connecteur, jamais dans aimarket.json.\nOPENAI_API_KEY=\n", "utf8");
-  // .aimarket/ (identifiants locaux) et .env (secrets) ne doivent jamais être versionnés.
   const gitignore = await readFile(path.join(dir, ".gitignore"), "utf8").catch(() => "");
   const missing = [".aimarket/", ".env"].filter((l) => !gitignore.split(/\r?\n/).includes(l));
   if (missing.length) await writeFile(path.join(dir, ".gitignore"), `${gitignore}${gitignore && !gitignore.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`, "utf8");
@@ -279,7 +269,6 @@ async function init(a: Args) {
   }
 }
 
-/** Diagnostic : Node, serveur, connexion, projet, modèle, espace disque — avec la correction à faire. */
 async function doctor(a: Args) {
   const rows: [string, boolean, string][] = [];
   const major = Number(process.versions.node.split(".")[0]);
@@ -523,7 +512,6 @@ async function main() {
       return;
     }
     case "publish": {
-      // validate + deploy --submit en une commande : tout est vérifié sur le PC avant le moindre envoi.
       const api = await client(a);
       const dir = projectDir(a);
       const m = await loadManifest(dir, (a.flags.file as string) || undefined);

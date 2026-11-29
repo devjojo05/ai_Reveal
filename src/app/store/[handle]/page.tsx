@@ -8,7 +8,6 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
   return c ? { title: c.displayName, description: c.bio?.slice(0, 160) } : {};
 }
 
-/** Boutique publique : /@handle (réécrit vers /store/handle). */
 export default async function StorePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const creator = await db.creatorProfile.findUnique({ where: { handle: decodeURIComponent(handle).toLowerCase() }, include: { user: { select: { status: true } } } });

@@ -4,7 +4,6 @@ import { getCurrentSession } from "@/server/auth/current";
 import { exportUserData } from "@/server/account/account";
 import { rateLimit } from "@/server/rate-limit";
 
-/** GET /api/v1/me/export — télécharge toutes mes données (RGPD). Signature récente du wallet exigée. */
 export const GET = route(async () => {
   const current = await getCurrentSession();
   if (!current) return apiError("unauthorized", 401);

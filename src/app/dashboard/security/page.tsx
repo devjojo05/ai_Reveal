@@ -12,10 +12,6 @@ import { Empty, Section } from "@/components/ui/kit";
 
 export const metadata = { title: "Compte et sécurité" };
 
-/**
- * Compte et sécurité : tout ce qui donne accès au compte (wallets, sessions, appareils de l'app,
- * clés de la CLI et des intégrations) est visible et révocable ici, par tout utilisateur.
- */
 export default async function SecurityPage() {
   const user = await requireUser("/dashboard/security");
   const [{ t, locale }, record, sessions, token, keys, devices] = await Promise.all([

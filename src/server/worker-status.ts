@@ -1,12 +1,6 @@
 import { db } from "./db";
 
-/**
- * Signal de vie du worker (tâches périodiques), écrit à chaque passage dans la
- * table des réglages sous une clé réservée. Affiché par /api/v1/health et
- * l'administration : un worker arrêté se voit immédiatement.
- */
 const KEY = "system.worker_heartbeat";
-/** Passé ce délai sans passage, le worker est considéré comme arrêté (il tourne toutes les 60 s). */
 export const WORKER_STALE_MS = 3 * 60_000;
 
 export type WorkerState = "ok" | "stale" | "never";

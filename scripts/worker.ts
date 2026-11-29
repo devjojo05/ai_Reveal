@@ -1,13 +1,3 @@
-/**
- * Worker des tâches périodiques. À lancer en parallèle de l'application :
- *
- *   npm run worker            (boucle toutes les 60 s)
- *   npm run worker -- --once  (un seul passage, ex. tâche cron)
- *
- * Un verrou PostgreSQL (advisory lock) garantit qu'un seul worker travaille à
- * la fois, même si plusieurs instances sont démarrées. La file est stockée en
- * base (pas de Redis requis) ; chaque tâche est idempotente.
- */
 import "dotenv/config";
 import { db } from "@/server/db";
 import { expireStaleOrders } from "@/server/billing/orders";
@@ -52,7 +42,6 @@ async function tick() {
     await task("webhooks livrés", () => deliverPendingWebhooks());
     await task("commissions libérées", () => releaseCommissions());
     await task("coûts d'infrastructure", async () => {
-      // Les 3 derniers jours terminés : idempotent, rattrape un worker arrêté.
       let n = 0;
       for (let d = 1; d <= 3; d++) n += await billInfraCostsForDay(new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10));
       return n;

@@ -1,11 +1,6 @@
 import { apiError, authed } from "@/server/http";
 import { MAX_UPLOAD_BYTES, saveUpload } from "@/server/storage/uploads";
 
-/**
- * POST /api/v1/studio/uploads — téléverse une image (PNG, JPEG, GIF, WEBP ; 5 Mo max).
- * Corps : multipart/form-data (champ « file ») ou l'image brute. Réponse : { url } à
- * utiliser comme logo, bannière ou média.
- */
 export const POST = authed({ permission: "studio.access", apiKeyScope: "studio" }, async ({ user, req }) => {
   const declared = Number(req.headers.get("content-length") ?? 0);
   if (declared > MAX_UPLOAD_BYTES + 64 * 1024) return apiError("file_too_large", 413);

@@ -1,17 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
-/**
- * Chiffrement symétrique AES-256-GCM des secrets stockés en base (clés des connecteurs, secrets des
- * webhooks, clés de contenu des modèles, clés remises aux appareils).
- *
- * Format : v2.<id de clé>.<iv>.<étiquette>.<données> (base64). L'identifiant de clé (8 caractères
- * hexadécimaux de l'empreinte SHA-256 de la clé) permet la ROTATION :
- *   1. nouvelle clé dans ENCRYPTION_KEY, ancienne(s) dans ENCRYPTION_KEY_PREVIOUS (séparées par des virgules) ;
- *   2. npm run keys:rotate rechiffre tous les secrets avec la nouvelle clé ;
- *   3. ENCRYPTION_KEY_PREVIOUS peut alors être retirée.
- * Le format historique v1 (sans identifiant) reste lisible : chaque clé connue est essayée.
- */
-
 interface Key {
   id: string;
   bytes: Buffer;
@@ -64,7 +52,6 @@ export function decryptSecret(payload: string): string {
       try {
         return open(key.bytes, iv, tag, data);
       } catch {
-        /* clé suivante */
       }
     }
     throw new Error("Secret chiffré illisible avec les clés connues.");
@@ -72,13 +59,11 @@ export function decryptSecret(payload: string): string {
   throw new Error("Secret chiffré illisible.");
 }
 
-/** true si le secret n'est pas chiffré avec la clé actuelle (à rechiffrer lors d'une rotation). */
 export function needsReencryption(payload: string): boolean {
   const parts = payload.split(".");
   return !(parts[0] === "v2" && parts[1] === currentKeyId());
 }
 
-/** Affichage sûr d'un secret : « sk-…a1b2 ». */
 export function maskSecret(secret: string): string {
   if (secret.length <= 8) return "••••";
   return `${secret.slice(0, 3)}…${secret.slice(-4)}`;

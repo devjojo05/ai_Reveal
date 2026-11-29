@@ -32,10 +32,8 @@ export interface Nav {
   checkUpdate?: () => Promise<import("./Update").UpdateInfo | null>;
 }
 
-/** Événement envoyé aux pages quand des fichiers sont déposés sur la fenêtre (la page Publier les prend). */
 export const DROP_EVENT = "aimarket-drop";
 
-/** Changer de langue : l'interface est remontée (les sessions d'IA du processus principal restent ouvertes). */
 export const LangContext = { set: (_l: Lang) => undefined as void };
 
 export function App() {
@@ -53,7 +51,6 @@ export function App() {
   );
 }
 
-/** Page affichée : conservée quand l'interface est remontée (changement de langue). */
 let lastRoute: Route = { name: "library" };
 
 function Shell() {
@@ -82,7 +79,6 @@ function Shell() {
   }, []);
   useEffect(() => void refresh(), [refresh]);
 
-  // Raccourcis clavier : Ctrl+K recherche, Ctrl+1…5 onglets, Échap ferme la recherche.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -99,7 +95,6 @@ function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Glisser-déposer : un .gguf devient un modèle personnel (ou une variante sur la page Publier).
   useEffect(() => {
     let depth = 0;
     const over = (e: DragEvent) => {
@@ -259,7 +254,6 @@ function Shell() {
   );
 }
 
-/** Recherche rapide (Ctrl+K) : pages, IA de la bibliothèque, modèles personnels, recherche au catalogue. */
 function Palette({ nav, close }: { nav: Nav; close: () => void }) {
   const [q, setQ] = useState("");
   const [lib, setLib] = useState<LibraryItem[]>([]);

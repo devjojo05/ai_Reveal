@@ -4,7 +4,6 @@ import { PRODUCT_TYPES } from "@/server/catalog/catalog";
 import { Field, Input } from "@/components/ui/primitives";
 import { Select, Textarea } from "@/components/ui/kit";
 
-/** Champs de présentation d'un produit (création et modification). */
 export function ProductFields({ t, locale, categories, p }: { t: Dictionary; locale: Locale; categories: Category[]; p?: Product }) {
   const S = t.studio;
   return (

@@ -1,13 +1,3 @@
-/**
- * La CLI « aimarket », de bout en bout : le vrai binaire construit
- * (npm run cli:build), contre le vrai serveur (ALLOW_PRIVATE_URLS=true npm start).
- *
- *   connexion par le navigateur (device flow, approuvée par une session wallet)
- *   → init → deploy --submit (boutique, image, connecteur, fiche, version, offres)
- *   → status / test / logs → redéploiement idempotent → changement de version.
- *
- * Le « modèle » est un faux serveur compatible OpenAI sur 127.0.0.1.
- */
 import "dotenv/config";
 import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
@@ -29,7 +19,6 @@ let home = "";
 let project = "";
 const seen: string[] = [];
 
-// PNG minimal valide (1×1).
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 function cli(args: string[], opts: { onStdout?: (chunk: string) => void } = {}): Promise<{ code: number; out: string; err: string }> {

@@ -11,12 +11,6 @@ import { assertDiskSpace, MAX_FILE_SIZE, MAX_UPLOAD_PART, PackageError, packageD
 import { rateLimit } from "../rate-limit";
 import { getSetting } from "../settings";
 
-/**
- * Publication des IA locales : une version = un paquet de fichiers chiffrés sur le poste du
- * développeur (CLI ou app de bureau). La plateforme reçoit la clé de contenu (chiffrée au repos),
- * les fichiers chiffrés (ou leur adresse chez le développeur), puis les contrôle avant validation.
- */
-
 export const RUNTIMES = ["LLAMA_CPP", "WEB"] as const;
 
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/, "hash_invalid");
@@ -46,10 +40,8 @@ const fileSchema = z
     if (f.hosting === "PLATFORM" && f.url) ctx.addIssue({ code: "custom", path: ["url"], message: "url_not_allowed" });
   });
 
-/** Fiche du modèle : affichée aux acheteurs dans l'app, relue par la vérification automatique. */
 export const cardSchema = z
   .object({
-    /** Identifiant SPDX ou nom de la licence (ex. apache-2.0, mit, llama3.1, cc-by-nc-4.0). */
     license: z.string().trim().min(1).max(80),
     licenseUrl: z.string().trim().url("url_invalid").max(500).optional(),
     baseModel: z.string().trim().max(120).optional(),
@@ -60,23 +52,19 @@ export const cardSchema = z
   })
   .strict();
 
-/** Réglages que l'utilisateur peut modifier dans l'app (le développeur choisit lesquels). */
 export const ADJUSTABLE = ["temperature", "topP", "topK", "minP", "repeatPenalty", "maxTokens", "seed", "systemPrompt"] as const;
 
 const starters = z.array(z.string().trim().min(1).max(200)).max(6);
 
-/** Schéma JSON imposé aux réponses (grammaire llama.cpp) : objet ou tableau, 20 000 caractères au plus. */
 const jsonSchemaValue = z
   .record(z.string(), z.unknown())
   .refine((v) => JSON.stringify(v).length <= 20_000, "json_schema_too_large")
   .refine((v) => v.type === "object" || v.type === "array" || Array.isArray(v.oneOf) || Array.isArray(v.anyOf) || Array.isArray(v.enum), "json_schema_invalid");
 
-/** Paramètres d'exécution d'un modèle texte GGUF. */
 export const llamaConfigSchema = z
   .object({
     contextSize: z.number().int().min(512).max(262_144).optional(),
     systemPrompt: z.string().max(20_000).optional(),
-    // Génération : valeurs par défaut du développeur.
     temperature: z.number().min(0).max(2).optional(),
     topP: z.number().min(0).max(1).optional(),
     topK: z.number().int().min(1).max(1000).optional(),
@@ -86,14 +74,12 @@ export const llamaConfigSchema = z
     seed: z.number().int().min(0).max(2_147_483_647).optional(),
     stop: z.array(z.string().min(1).max(50)).max(8).optional(),
     userAdjustable: z.array(z.enum(ADJUSTABLE)).max(ADJUSTABLE.length).optional(),
-    /** Plusieurs personnalités / usages (prompt système), au choix de l'utilisateur. */
     presets: z
       .array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,32}$/, "preset_id_invalid"), label: z.string().trim().min(1).max(60), systemPrompt: z.string().max(20_000), temperature: z.number().min(0).max(2).optional() }).strict())
       .max(12)
       .optional(),
     starters: starters.optional(),
     jsonSchema: jsonSchemaValue.optional(),
-    /** Variantes du modèle (quantifications) : l'app télécharge celle qui convient au PC. */
     variants: z.array(z.object({ file: filePath, label: z.string().trim().min(1).max(60), description: z.string().max(200).optional() }).strict()).max(8).optional(),
     card: cardSchema.optional(),
     minRamGb: z.number().min(0).max(1024).optional(),
@@ -109,7 +95,6 @@ export const llamaConfigSchema = z
     if (new Set(labels).size !== labels.length) ctx.addIssue({ code: "custom", path: ["variants"], message: "variant_label_duplicate" });
   });
 
-/** Paramètres d'une IA en code JS/WASM (bac à sable sans réseau). */
 export const webConfigSchema = z
   .object({
     entry: z.string().regex(/^[A-Za-z0-9._-]+\.m?js$/, "entry_invalid").default("index.js"),
@@ -129,10 +114,8 @@ const createSchema = z
     changelog: z.string().max(5000).optional(),
     runtime: z.enum(RUNTIMES),
     config: z.record(z.string(), z.unknown()).default({}),
-    /** Clé de contenu AES-256 (32 octets, base64url), générée sur le poste du développeur. */
     contentKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "key_invalid"),
     files: z.array(fileSchema).min(1).max(50),
-    /** Remplace une version du même numéro jamais distribuée (envoi inachevé, refusée). */
     replace: z.boolean().optional(),
   })
   .strict();
@@ -147,7 +130,6 @@ function parse<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T> {
   return r.data;
 }
 
-/** Règles propres à chaque moteur (fichiers attendus, configuration). */
 function validateRuntime(runtime: (typeof RUNTIMES)[number], config: unknown, files: z.infer<typeof fileSchema>[]) {
   const paths = new Set<string>();
   for (const f of files) {
@@ -159,7 +141,6 @@ function validateRuntime(runtime: (typeof RUNTIMES)[number], config: unknown, fi
     if (models.length < 1 || models.length > 8 || models.some((m) => !m.path.toLowerCase().endsWith(".gguf"))) throw new PackageError("validation", 422, { files: "gguf_models_required" });
     if (files.some((f) => f.role === "CODE")) throw new PackageError("validation", 422, { files: "code_not_allowed_for_llama" });
     const cfg = parse(llamaConfigSchema, config);
-    // Variantes : chaque fichier GGUF exactement une fois ; sans déclaration, une variante par fichier.
     if (cfg.variants?.length) {
       const declared = new Set(cfg.variants.map((v) => v.file));
       if (cfg.variants.length !== models.length || !models.every((m) => declared.has(m.path))) throw new PackageError("validation", 422, { variants: "variants_must_match_models" });
@@ -181,7 +162,6 @@ export async function createPackageVersion(userId: string, productId: string, ra
   if (!limit.allowed) throw new PackageError("rate_limited", 429);
   const data = parse(createSchema, raw);
   const config = validateRuntime(data.runtime, data.config, data.files);
-  // Quota de stockage du créateur et espace disque du serveur, vérifiés avant d'accepter le moindre octet.
   const platformBytes = data.files.filter((f) => f.hosting === "PLATFORM").reduce((n, f) => n + f.encryptedSize, 0n);
   if (platformBytes > 0n) {
     const used = await db.packageFile.aggregate({
@@ -227,12 +207,11 @@ export async function createPackageVersion(userId: string, productId: string, ra
   }
 }
 
-/** Statuts d'un paquet jamais distribué : il peut être supprimé ou remplacé par le développeur. */
 const UNDISTRIBUTED = ["UPLOADING", "CHECK_FAILED", "REJECTED"] as const;
 
 async function removeVersion(versionId: string, packageId: string) {
   await deleteStoredFiles(packageId);
-  await db.productVersion.delete({ where: { id: versionId } }); // paquet et fichiers supprimés en cascade
+  await db.productVersion.delete({ where: { id: versionId } });
 }
 
 async function replaceUndistributedVersion(userId: string, productId: string, version: string) {
@@ -243,7 +222,6 @@ async function replaceUndistributedVersion(userId: string, productId: string, ve
   await audit({ action: "studio.package_replaced", actorId: userId, targetType: "package", targetId: existing.package.id, metadata: { version } });
 }
 
-/** Supprime une version jamais distribuée (envoi abandonné, refusée) : libère le stockage et le numéro. */
 export async function deletePackageVersion(userId: string, packageId: string) {
   const pkg = await ownedPackage(userId, packageId);
   if (!(UNDISTRIBUTED as readonly string[]).includes(pkg.status)) throw new PackageError("package_distributed", 409);
@@ -252,7 +230,6 @@ export async function deletePackageVersion(userId: string, packageId: string) {
   return { deleted: true };
 }
 
-/** Versions d'une IA locale : état, décision, badge, installations (appareils ayant reçu une clé). */
 export async function listPackageVersions(userId: string, productId: string) {
   const { product } = await ownedProduct(userId, productId);
   const versions = await db.productVersion.findMany({
@@ -293,10 +270,6 @@ export async function listPackageVersions(userId: string, productId: string) {
   };
 }
 
-/**
- * Retour à une version précédente déjà validée et signée : elle redevient la version distribuée.
- * Les apps des acheteurs la reçoivent à la prochaine synchronisation (et suppriment l'autre).
- */
 export async function activatePackageVersion(userId: string, productId: string, version: string) {
   const { product } = await ownedProduct(userId, productId);
   if (product.delivery !== "LOCAL") throw new PackageError("product_not_local", 409);
@@ -335,8 +308,6 @@ export async function getPackageForOwner(userId: string, packageId: string) {
   };
 }
 
-/* ─── Envoi des fichiers hébergés par la plateforme (par morceaux, avec reprise) ─── */
-
 const locks = new Map<string, Promise<unknown>>();
 async function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const previous = locks.get(key) ?? Promise.resolve();
@@ -349,10 +320,6 @@ async function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/**
- * Ajoute un morceau au fichier, à la position `offset`, qui doit être exactement la quantité déjà reçue.
- * Une coupure réseau se reprend en relisant `uploadedBytes`. Rien n'est compté tant que le morceau n'est pas complet.
- */
 export async function appendUpload(userId: string, packageId: string, fileId: string, offset: bigint, body: ReadableStream<Uint8Array> | null, declaredLength: number) {
   const pkg = await ownedPackage(userId, packageId);
   const file = pkg.files.find((f) => f.id === fileId);
@@ -394,8 +361,6 @@ export async function appendUpload(userId: string, packageId: string, fileId: st
   });
 }
 
-/** Tous les fichiers sont là : lancement des contrôles automatiques. */
-/** startChecks false : les contrôles seront lancés par l'appelant (tests, avec des vérificateurs remplacés). */
 export async function finalizePackage(userId: string, packageId: string, opts: { startChecks?: boolean } = {}) {
   const pkg = await ownedPackage(userId, packageId);
   if (pkg.status !== "UPLOADING" && pkg.status !== "CHECK_FAILED") throw new PackageError("package_not_uploading", 409);
@@ -403,22 +368,16 @@ export async function finalizePackage(userId: string, packageId: string, opts: {
   if (missing.length) throw new PackageError("upload_incomplete", 409, Object.fromEntries(missing.map((f) => [f.path, f.uploadedBytes.toString()])));
   await db.modelPackage.update({ where: { id: packageId }, data: { status: "CHECKING", checkStartedAt: null, checks: [] } });
   await audit({ action: "studio.package_submitted", actorId: userId, targetType: "package", targetId: packageId });
-  // Contrôles en arrière-plan (plusieurs Go possibles) ; le worker reprend tout contrôle interrompu.
   const { runPackageChecks } = await import("./checks");
   if (opts.startChecks !== false) void runPackageChecks(packageId).catch((e) => console.error(JSON.stringify({ level: "error", scope: "package-checks", packageId, error: e instanceof Error ? e.message : String(e) })));
   return getPackageForOwner(userId, packageId);
 }
 
-/** Supprime les fichiers stockés d'un paquet refusé ou retiré (appelé par l'administration). */
 export async function deleteStoredFiles(packageId: string) {
   const files = await db.packageFile.findMany({ where: { packageId, hosting: "PLATFORM" } });
   for (const f of files) if (f.storageKey) await rm(storagePath(f.storageKey), { force: true });
 }
 
-/**
- * Worker : supprime les fichiers stockés qui ne correspondent plus à aucun paquet (produit supprimé,
- * compte supprimé). Seuls les fichiers de plus d'un jour sont concernés.
- */
 export async function purgeOrphanPackageFiles(): Promise<number> {
   const { readdir, stat } = await import("node:fs/promises");
   const path = await import("node:path");

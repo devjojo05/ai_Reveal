@@ -33,7 +33,7 @@
 | Webhooks sortants | Signés HMAC-SHA256 avec horodatage, URL publiques uniquement | `developers/events.ts` |
 | Contenu des échanges IA | Jamais stocké : seules la taille et les métadonnées sont journalisées | `ai/run.ts` |
 | Fraude à l'affiliation | Pas d'auto-parrainage, attribution à l'inscription seulement, commissions bloquées pendant la fenêtre de remboursement | `affiliate/affiliate.ts` |
-| Données sur la blockchain | Aucune donnée personnelle ; le programme Anchor n'utilise que des empreintes opaques | `programs/aimarket` |
+| Données sur la blockchain | Aucune donnée personnelle : seuls des virements avec une clé de référence opaque | `server/payments/solana.ts` |
 
 ## Ajouté avec la CLI (phase 11)
 

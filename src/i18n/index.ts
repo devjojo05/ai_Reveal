@@ -12,7 +12,6 @@ export function isLocale(v: unknown): v is Locale {
   return typeof v === "string" && (LOCALES as readonly string[]).includes(v);
 }
 
-/** Choisit la langue à partir d'un en-tête Accept-Language. */
 export function negotiateLocale(acceptLanguage: string | null | undefined): Locale {
   if (!acceptLanguage) return DEFAULT_LOCALE;
   const prefs = acceptLanguage
@@ -25,7 +24,6 @@ export function negotiateLocale(acceptLanguage: string | null | undefined): Loca
   return prefs.find((p) => isLocale(p.lang))?.lang as Locale | undefined ?? DEFAULT_LOCALE;
 }
 
-/** Remplace les {variables} d'un message. */
 export function format(message: string, vars: Record<string, string | number> = {}): string {
   return message.replace(/\{(\w+)\}/g, (m, key: string) => (key in vars ? String(vars[key]) : m));
 }

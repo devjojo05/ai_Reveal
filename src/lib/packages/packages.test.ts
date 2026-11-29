@@ -55,7 +55,6 @@ describe("format chiffré AIMENC01", () => {
 
     await expect(decryptFile(`${src}.enc`, `${src}.out`, newContentKey())).rejects.toSatisfy(fail("chunk_authentication_failed"));
     await expect(decryptFile(`${src}.enc`, `${src}.out`, key, { expectedSha256Plain: "0".repeat(64) })).rejects.toSatisfy(fail("plain_hash_mismatch"));
-    // Aucun fichier partiel n'est laissé après un échec.
     await expect(open(`${src}.out`)).rejects.toThrow();
     expect(r.sha256Encrypted).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -119,7 +118,6 @@ describe("signatures de la plateforme", () => {
     expect(signed.signature).toMatch(/^[0-9a-f]{8}\./);
     expect(verifyDocument("licence", signed.payload, signed.signature, [current.publicKey, next.publicKey])).toBe(true);
     expect(verifyDocument("licence", signed.payload, signed.signature, [current.publicKey])).toBe(false);
-    // Signature historique, sans identifiant : toujours vérifiable.
     const legacy = signed.signature.slice(9);
     expect(verifyDocument("licence", signed.payload, legacy, [current.publicKey, next.publicKey])).toBe(true);
   });

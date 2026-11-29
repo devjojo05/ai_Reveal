@@ -1,7 +1,6 @@
 import { authed } from "@/server/http";
 import { db } from "@/server/db";
 
-/** GET /api/v1/developers/usage — mes 200 dernières requêtes. */
 export const GET = authed(null, async ({ user }) =>
   db.usageEvent.findMany({
     where: { userId: user.id },

@@ -11,7 +11,6 @@ export const metadata = { title: "Connexion" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reauth?: string }> }) {
   const { next, reauth } = await searchParams;
-  // reauth=1 : l'utilisateur est connecté mais doit confirmer une action sensible par une nouvelle signature.
   if (reauth !== "1" && (await getCurrentUser())) redirect(safeNext(next));
   const { t } = await getDictionary();
   const cfg = solanaConfig();

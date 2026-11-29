@@ -1,9 +1,5 @@
 import { bold, dim, line, ok, step, warn } from "./ui";
 
-/**
- * Comptes rendus d'un déploiement : affichés dans le terminal par la CLI, ou transmis à
- * l'interface par l'app de bureau (même code de publication, deux présentations).
- */
 export interface Reporter {
   step(message: string): void;
   ok(message: string): void;
@@ -39,7 +35,6 @@ export const consoleReporter: Reporter = {
       if (done >= total) process.stdout.write("\n");
       return;
     }
-    // Hors terminal (CI) : une ligne tous les 10 %.
     if (label !== lastProgress.label || pct >= lastProgress.pct + 10 || done >= total) {
       line(text);
       lastProgress = { label, at: Date.now(), pct };

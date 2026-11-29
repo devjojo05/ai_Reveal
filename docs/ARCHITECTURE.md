@@ -58,12 +58,12 @@ CRÉDIT platform:fee_recovery           F
 | Besoin | Choix | Pourquoi |
 |---|---|---|
 | Web | Next.js 16, React 19, TypeScript strict | Rendu serveur, API et interface dans un seul projet |
-| Style | Tailwind CSS 4, composants au format shadcn/ui (`components.json`) | Design system cohérent ; `npx shadcn add` reste utilisable |
+| Style | Tailwind CSS 4, composants maison au format shadcn/ui | Design system cohérent |
 | Base | PostgreSQL + Prisma 6 | Transactions ACID indispensables au registre financier |
 | Base locale | `embedded-postgres` | Aucun Docker ni installation pour développer |
 | Tests | Vitest (unitaires, intégration sur vraie base, e2e HTTP) | |
 | Auth | Implémentation maison (sessions en base) | Contrôle total ; pas de dépendance à un service tiers |
-| Blockchain (phase 7) | `@solana/web3.js`, Wallet Adapter, Anchor | |
+| Blockchain (phase 7) | `@solana/web3.js`, Wallet Adapter | |
 | Cache, files (phases 5-6) | Redis + BullMQ | Interfaces prévues : la limitation de débit est déjà derrière une fonction remplaçable |
 
 ## Conventions transverses

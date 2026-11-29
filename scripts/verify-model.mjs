@@ -1,22 +1,9 @@
-// Vérification approfondie d'un modèle GGUF, exécutée dans un processus séparé (lancé par
-// src/server/packages/model-verify.ts) : un fichier malformé qui ferait planter llama.cpp ne fait
-// tomber que ce processus, jamais le serveur. Le processus ne reçoit aucun secret (environnement
-// réduit) et il est arrêté s'il dépasse son délai.
-//
-// Entrée (stdin, JSON) : { modelPath, contextSize?, systemPrompt?, prompt, jsonSchema?, maxLoadBytes, timeoutMs }
-// Sortie (stdout) : une ligne « @@RESULT {…} » avec les contrôles et les mesures.
-//
-// Étapes : métadonnées GGUF → estimation des ressources → chargement réel avec validation de chaque
-// tenseur (checkTensors) → aller-retour du tokeniseur → vraie génération de texte (et respect du
-// schéma JSON s'il est déclaré).
-
 import os from "node:os";
 import { stat } from "node:fs/promises";
 
 const GiB = 2 ** 30;
 const checks = [];
 const info = {};
-/** Derniers messages d'erreur de llama.cpp : la raison précise d'un refus (tenseur invalide…). */
 const logs = [];
 const lastLog = () => logs.filter((l) => !/^\s*$/.test(l)).slice(-2).join(" ; ").slice(0, 300);
 const add = (name, status, detail, extra = {}) => checks.push({ name, status, detail, ...extra });
@@ -33,7 +20,6 @@ async function readStdin() {
   return JSON.parse(s);
 }
 
-/** Texte lisible : pas de caractère de remplacement ni de caractère de contrôle en quantité. */
 function readable(text) {
   const chars = [...text];
   if (!chars.length) return 0;
@@ -47,7 +33,6 @@ async function main() {
   const llamaCpp = await import("node-llama-cpp");
   const { getLlama, readGgufFileInfo, GgufInsights, LlamaChatSession, LlamaLogLevel } = llamaCpp;
 
-  // 1. Métadonnées (lecteur de node-llama-cpp, en plus de celui de la plateforme).
   let fileInfo;
   try {
     fileInfo = await readGgufFileInfo(req.modelPath, { readTensorInfo: true, logWarnings: false });
@@ -69,7 +54,6 @@ async function main() {
   info.sizeBytes = size;
   add("model:metadata", "ok", `${arch ?? "architecture inconnue"}${info.name ? ` · ${info.name}` : ""} · ${info.tensorCount ?? "?"} tenseurs${info.license ? ` · licence déclarée ${info.license}` : ""}`);
 
-  // 2. Moteur (le même que l'app de bureau).
   let llama;
   try {
     llama = await getLlama({
@@ -88,7 +72,6 @@ async function main() {
   }
   info.backend = llama.gpu || "cpu";
 
-  // 3. Ressources nécessaires (calcul de llama.cpp) : sert à conseiller la bonne variante sur chaque PC.
   let insights;
   try {
     insights = await GgufInsights.from(fileInfo, llama);
@@ -106,7 +89,6 @@ async function main() {
     add("model:resources", "warning", `estimation des ressources impossible (${String(e?.message ?? e).slice(0, 160)})`);
   }
 
-  // 4. Chargement réel, avec validation des valeurs de chaque tenseur.
   if (size > req.maxLoadBytes) {
     add("model:load", "skipped", `modèle de ${(size / GiB).toFixed(1)} Go, au-delà de la limite de chargement du serveur (${(req.maxLoadBytes / GiB).toFixed(0)} Go, réglage review.max_load_gb)`, { hold: true });
     return finish();
@@ -131,7 +113,6 @@ async function main() {
   info.vocabularyType = model.vocabularyType ?? null;
   add("model:load", "ok", `chargé et tenseurs validés en ${info.loadSeconds} s (${model.typeDescription}, ${info.backend === "cpu" ? "processeur" : `${info.backend}, ${model.gpuLayers} couches sur la carte graphique`})`);
 
-  // 5. Tokeniseur : un texte simple doit se retrouver à l'identique.
   const ascii = "Hello world, this is a test 123.";
   const unicode = "Bonjour ! Ça va ? L'été, à 20 °C — très bien.";
   try {
@@ -145,7 +126,6 @@ async function main() {
     add("model:tokenizer", "failed", `tokeniseur inutilisable (${String(e?.message ?? e).slice(0, 200)})`);
   }
 
-  // 6. Génération réelle, avec le prompt système du développeur.
   let context;
   try {
     context = await model.createContext({ contextSize: Math.min(2048, model.trainContextSize || 2048), sequences: 1 });
@@ -187,7 +167,6 @@ async function main() {
         grammar.parse(text);
         add("model:json_schema", "ok", "sortie JSON conforme au schéma déclaré");
       } catch (e) {
-        // Réponse coupée par la limite de longueur du test : pas une erreur du modèle.
         if (r.stopReason === "maxTokens") add("model:json_schema", "warning", "sortie JSON plus longue que la limite du test : conformité non vérifiable jusqu'au bout");
         else add("model:json_schema", "failed", `sortie non conforme au schéma JSON (${String(e?.message ?? e).slice(0, 160)})`);
       }

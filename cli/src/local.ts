@@ -6,13 +6,6 @@ import { ManifestError, type LocalSpec, type Manifest } from "./manifest";
 import type { Product, VersionPackage } from "./deploy";
 import { packageLabel, type Reporter } from "./report";
 
-/**
- * IA locales : le modèle est chiffré sur le poste du développeur (clé propre à la version),
- * puis envoyé à la plateforme par morceaux avec reprise — ou publié par le développeur sur son
- * propre hébergement. La plateforme contrôle le paquet, l'équipe le valide, il est signé.
- * Ce module sert à la CLI et à l'app de bureau.
- */
-
 export interface ResolvedLocalFile {
   path: string;
   src: string;
@@ -21,7 +14,6 @@ export interface ResolvedLocalFile {
   size: number;
 }
 
-/** Fichiers du paquet, résolus et vérifiés sur le disque. */
 export async function resolveLocalFiles(dir: string, l: LocalSpec): Promise<ResolvedLocalFile[]> {
   const specs = [
     ...(l.model ? [{ path: path.basename(l.model), src: l.model, role: "MODEL" as const }] : []),
@@ -46,7 +38,6 @@ export async function resolveLocalFiles(dir: string, l: LocalSpec): Promise<Reso
   return out;
 }
 
-/** Textes et schéma résolus par prepare() (« file: »). */
 export interface LocalExtras {
   presets?: { id: string; label: string; systemPrompt: string; temperature?: number }[];
   jsonSchema?: Record<string, unknown>;
@@ -54,7 +45,6 @@ export interface LocalExtras {
 
 const defined = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
-/** Configuration d'exécution envoyée au serveur (signée avec le paquet). */
 export function runtimeConfig(m: Manifest, systemPrompt: string | undefined, extras: LocalExtras = {}, files: ResolvedLocalFile[] = []): Record<string, unknown> {
   const l = m.local!;
   const c = l.config;
@@ -62,7 +52,6 @@ export function runtimeConfig(m: Manifest, systemPrompt: string | undefined, ext
   if (l.runtime !== "llama.cpp") {
     return defined({ entry: c.entry ?? "index.js", input: c.input ?? "text", output: c.output ?? "text", gpu: c.gpu ?? false, starters: c.starters, card, minRamGb: c.minRamGb, minVramGb: c.minVramGb });
   }
-  // Variantes : déclarées, ou une par fichier GGUF quand il y en a plusieurs (comme le serveur).
   const models = files.filter((f) => f.role === "MODEL");
   const variants = l.variants?.length
     ? l.variants.map((v) => defined({ file: v.path ?? path.basename(v.src), label: v.label, description: v.description }))
@@ -77,7 +66,6 @@ export function runtimeConfig(m: Manifest, systemPrompt: string | undefined, ext
   });
 }
 
-/** Comparaison profonde indépendante de l'ordre des clés (le serveur renvoie la configuration normalisée). */
 export function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
   if (v && typeof v === "object") {
@@ -85,8 +73,6 @@ export function canonical(v: unknown): string {
   }
   return JSON.stringify(v);
 }
-
-/* ─── Chiffrement local (mis en cache par version) ─────────────────── */
 
 interface BuildEntry {
   path: string;
@@ -103,10 +89,6 @@ export interface BuiltFile extends ResolvedLocalFile {
 const toStored = (r: EncryptResult) => ({ size: r.size.toString(), encryptedSize: r.encryptedSize.toString(), chunkSize: r.chunkSize, sha256Plain: r.sha256Plain, sha256Encrypted: r.sha256Encrypted });
 const fromStored = (r: BuildEntry["result"]): EncryptResult => ({ size: BigInt(r.size), encryptedSize: BigInt(r.encryptedSize), chunkSize: r.chunkSize, sha256Plain: r.sha256Plain, sha256Encrypted: r.sha256Encrypted });
 
-/**
- * Chiffre les fichiers dans .aimarket/build/<version>/ (clé de contenu dans `key`, jamais versionnée).
- * Un fichier inchangé (taille et date) n'est pas rechiffré.
- */
 export async function buildPackage(dir: string, version: string, files: ResolvedLocalFile[], report: Reporter): Promise<{ key: Buffer; files: BuiltFile[]; buildDir: string }> {
   const buildDir = path.join(dir, ".aimarket", "build", version);
   await mkdir(buildDir, { recursive: true });
@@ -150,8 +132,6 @@ export async function buildPackage(dir: string, version: string, files: Resolved
   return { key, files: built, buildDir };
 }
 
-/* ─── Envoi avec reprise ───────────────────────────────────────────── */
-
 const PART = 16 * 1024 * 1024;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -180,7 +160,6 @@ export async function uploadFiles(api: Api, pkg: VersionPackage, built: BuiltFil
           failures = 0;
           report.progress(`envoi ${sf.path}`, Number(offset), Number(total));
         } catch (e) {
-          // Désynchronisation (coupure pendant un envoi) : le serveur indique où reprendre.
           if (e instanceof ApiError && e.code === "offset_mismatch" && typeof e.details?.uploadedBytes === "string") {
             offset = BigInt(e.details.uploadedBytes);
             continue;
@@ -224,11 +203,6 @@ function reportChecks(p: VersionPackage, report: Reporter) {
   }
 }
 
-/**
- * Version d'une IA locale. Une version déjà envoyée n'est jamais modifiée : contenu ou configuration
- * différents → il faut incrémenter « version ». Un envoi interrompu reprend où il s'était arrêté.
- * Renvoie l'état du paquet.
- */
 export async function syncLocalVersion(
   api: Api,
   ctx: { dir: string; m: Manifest; product: Product; files: ResolvedLocalFile[]; systemPrompt: string | undefined; extras?: LocalExtras; wait: boolean },
@@ -246,7 +220,6 @@ export async function syncLocalVersion(
     existingPkg.files.length === build.files.length &&
     build.files.every((b) => existingPkg.files.some((f) => f.path === b.path && f.sha256Plain === b.result.sha256Plain && (!f.sha256Encrypted || f.sha256Encrypted === b.result.sha256Encrypted))) &&
     canonical(existingPkg.config ?? {}) === canonical(config);
-  // Version jamais distribuée (envoi inachevé, refusée) et modifiée : remplacée sous le même numéro.
   const replace = Boolean(existingPkg && !unchanged && ["UPLOADING", "CHECK_FAILED", "REJECTED"].includes(existingPkg.status));
   if (existing && !replace) {
     if (!existingPkg) throw new ManifestError([`la version ${m.version} existe déjà (sans paquet) : incrémentez « version »`]);
@@ -288,7 +261,6 @@ export async function syncLocalVersion(
   }
   pkg = await waitForChecks(api, pkg.id, report);
   reportChecks(pkg, report);
-  // Décision de la vérification automatique, expliquée au développeur.
   if (pkg.status === "APPROVED") report.ok(`version ${m.version} validée par la vérification automatique et signée : distribuée aux acheteurs (badge orange, vert après une vérification par l'équipe)`);
   else if (pkg.status === "IN_REVIEW") report.warn(pkg.reviewNote ?? "en attente d'un administrateur");
   else if (pkg.status === "CHECK_FAILED") report.warn(`version refusée : corrigez les points ci-dessus, puis relancez aimarket deploy (même numéro de version possible)`);

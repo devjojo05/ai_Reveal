@@ -9,14 +9,6 @@ import type { AddressInfo } from "node:net";
 import { sanitizeWebOutput, webHostHtml, webSandboxCsp } from "@/lib/packages/web-output";
 import type { CheckResult } from "./checks";
 
-/**
- * Test dynamique d'une IA « web » (code JS/WASM) avant sa publication : le paquet déchiffré est
- * exécuté dans un Chromium sans interface, avec la même page hôte et la même politique de contenu
- * que l'app de bureau. Le réseau est coupé (interception de chaque requête, proxy inexistant, WebRTC
- * sans UDP direct) et chaque tentative de connexion est relevée : une seule suffit à refuser le paquet.
- * L'IA reçoit une entrée d'exemple du type déclaré ; sa réponse doit être du type de sortie déclaré.
- */
-
 export interface WebVerifyRequest {
   dir: string;
   entry: string;
@@ -29,7 +21,6 @@ export type WebVerifier = (req: WebVerifyRequest) => Promise<CheckResult[]>;
 
 const MIME: Record<string, string> = { ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".html": "text/html", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain" };
 
-/** Chromium utilisé pour le test : CHROME_PATH, sinon Chrome, Edge ou Chromium aux emplacements habituels. */
 export function findBrowser(): string | null {
   const candidates = [
     process.env.CHROME_PATH,
@@ -45,8 +36,6 @@ export function findBrowser(): string | null {
   return null;
 }
 
-/* ─── Entrées d'exemple ────────────────────────────────────────────── */
-
 function crc32(buf: Buffer) {
   let c = ~0;
   for (const b of buf) {
@@ -56,7 +45,6 @@ function crc32(buf: Buffer) {
   return ~c >>> 0;
 }
 
-/** Image PNG 32×32 (dégradé), construite sans dépendance. */
 export function samplePng(): string {
   const w = 32;
   const h = 32;
@@ -81,7 +69,6 @@ export function samplePng(): string {
   return `data:image/png;base64,${png.toString("base64")}`;
 }
 
-/** Son WAV d'une seconde (440 Hz, 16 kHz, mono). */
 export function sampleWav(): string {
   const rate = 16_000;
   const n = rate;
@@ -103,7 +90,6 @@ export function sampleWav(): string {
   return `data:audio/wav;base64,${Buffer.concat([head, data]).toString("base64")}`;
 }
 
-/** Même forme que ce qu'envoie l'app de bureau pour chaque type d'entrée. */
 export function sampleInput(kind: WebVerifyRequest["input"]): unknown {
   const text = "Bonjour, ceci est un test automatique de la plateforme.";
   if (kind === "messages") return [{ role: "user", content: text }];
@@ -111,8 +97,6 @@ export function sampleInput(kind: WebVerifyRequest["input"]): unknown {
   if (kind === "audio") return sampleWav();
   return text;
 }
-
-/* ─── Client CDP minimal ───────────────────────────────────────────── */
 
 interface CdpMessage { id?: number; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { message: string }; sessionId?: string }
 
@@ -155,12 +139,10 @@ class Cdp {
     try {
       this.ws.close();
     } catch {
-      /* déjà fermé */
     }
   }
 }
 
-/** Pont injecté avant le code de l'IA : même API que le preload du bureau, plus le relevé des API réseau. */
 const SHIM = `(() => {
   const send = (m) => { try { globalThis.__aimHost(JSON.stringify(m)); } catch {} };
   let handler = null;
@@ -179,8 +161,6 @@ const SHIM = `(() => {
   if (beacon) navigator.sendBeacon = function (url) { send({ t: "api", api: "sendBeacon", url: String(url).slice(0, 200) }); return false; };
 })();`;
 
-/* ─── Test ─────────────────────────────────────────────────────────── */
-
 export const runWebVerifier: WebVerifier = async (req) => {
   const browser = findBrowser();
   if (!browser) return [{ name: "sandbox:run", status: "skipped", detail: "Configuration requise : aucun navigateur Chromium sur le serveur (CHROME_PATH)", hold: true }];
@@ -190,7 +170,6 @@ export const runWebVerifier: WebVerifier = async (req) => {
   const attempts = { add: (u: string) => found.add(u.replace(/\.+$/, "")), get size() { return found.size; } };
   const notes: string[] = [];
 
-  // Fichiers du paquet servis en local (127.0.0.1, port aléatoire), lecture seule, dans le dossier uniquement.
   const server = http.createServer(async (rq, rs) => {
     const url = new URL(rq.url ?? "/", "http://x");
     const csp = webSandboxCsp("'self'");
@@ -221,7 +200,6 @@ export const runWebVerifier: WebVerifier = async (req) => {
       "--proxy-server=socks5://127.0.0.1:9", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--metrics-recording-only",
       ...(req.gpu ? ["--enable-unsafe-webgpu"] : []), "about:blank",
     ], { stdio: "ignore", windowsHide: true });
-    // Port de débogage écrit par le navigateur dans son profil.
     let ws = "";
     for (let i = 0; i < 100 && !ws; i++) {
       const txt = await readFile(path.join(profile, "DevToolsActivePort"), "utf8").catch(() => "");
@@ -241,7 +219,6 @@ export const runWebVerifier: WebVerifier = async (req) => {
     let replyResolve!: (r: { ok: boolean; output?: unknown; error?: string }) => void;
     const reply = new Promise<{ ok: boolean; output?: unknown; error?: string }>((r) => (replyResolve = r));
 
-    // Page et workers qu'elle crée : chaque session intercepte ses propres requêtes.
     const sessions = new Set([sessionId]);
     c.on((m) => {
       if (process.env.AIM_CDP_DEBUG) console.error("CDP", m.sessionId?.slice(0, 6), m.method, JSON.stringify(m.params ?? {}).slice(0, 300));
@@ -265,7 +242,6 @@ export const runWebVerifier: WebVerifier = async (req) => {
           void c.send("Fetch.failRequest", { requestId: p.requestId, errorReason: "BlockedByClient" }, from).catch(() => undefined);
         }
       } else if (m.method === "Log.entryAdded") {
-        // Requêtes refusées par la politique de contenu (y compris dans les workers) : tentatives aussi.
         const text = String((p.entry as { text?: string })?.text ?? "");
         if (/Content Security Policy|Refused to/i.test(text)) {
           for (const u of text.match(/(?:https?|wss?|ftp):\/\/[^\s'"]+/gi) ?? []) {
@@ -323,7 +299,6 @@ export const runWebVerifier: WebVerifier = async (req) => {
         else results.push({ name: "sandbox:run", status: "ok", detail: `réponse « ${clean.type} » valide à une entrée « ${req.input} » d'exemple` });
       }
     }
-    // Tentatives différées (minuterie, balise envoyée après la réponse).
     await new Promise((r) => setTimeout(r, 1500));
   } catch (e) {
     results.push({ name: "sandbox:run", status: "skipped", detail: `Configuration requise : test du bac à sable impossible (${e instanceof Error ? e.message : String(e)})`, hold: true });
@@ -338,7 +313,7 @@ export const runWebVerifier: WebVerifier = async (req) => {
         await rm(profile, { recursive: true, force: true });
         break;
       } catch {
-        await new Promise((r) => setTimeout(r, 300)); // fichiers encore verrouillés par le navigateur (Windows)
+        await new Promise((r) => setTimeout(r, 300));
       }
     }
   }

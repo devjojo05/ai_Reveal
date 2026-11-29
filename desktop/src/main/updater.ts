@@ -11,25 +11,16 @@ import * as store from "./store";
 declare const __APP_VERSION__: string;
 declare const __SIGNING_PUBLIC_KEYS__: string[];
 
-/**
- * Mises à jour de l'app : le serveur publie une annonce (version, fichier, taille, SHA-256, notes)
- * signée par la clé de la plateforme. L'app ne propose une version que si la signature est valide,
- * télécharge l'installateur en https (ou depuis le serveur local en développement), vérifie la
- * taille et l'empreinte, puis lance l'installateur et se ferme. Rien n'est installé sans un clic.
- */
-
 export interface UpdateInfo {
   version: string;
   current: string;
   notes: string;
   size: number;
-  /** Annonce non signée ou signature inconnue : affichée, jamais installée automatiquement. */
   trusted: boolean;
 }
 
 interface Announcement { version: string; file: string; size: number; sha256: string; notes?: string; builtAt?: string }
 
-/** 1.10.0 > 1.9.2 ; les suffixes (-beta) sont ignorés. */
 export function newer(a: string, b: string): boolean {
   const pa = a.split("-")[0]!.split(".").map(Number);
   const pb = b.split("-")[0]!.split(".").map(Number);
@@ -52,7 +43,7 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
   let ann: Announcement = raw;
   let trusted = false;
   if (raw.signed && verifyDocument("update", raw.signed.payload, raw.signed.signature, __SIGNING_PUBLIC_KEYS__)) {
-    ann = JSON.parse(raw.signed.payload) as Announcement; // seules les valeurs signées font foi
+    ann = JSON.parse(raw.signed.payload) as Announcement;
     trusted = true;
   }
   if (!newer(ann.version, __APP_VERSION__)) return null;
@@ -97,9 +88,7 @@ export async function installUpdate(): Promise<{ ok: true }> {
     throw e;
   }
   progress({ done: total, total });
-  // Tests automatisés : téléchargement et vérification complets, sans lancer l'installateur.
   if (process.env.AIMARKET_NO_EXTERNAL === "1") return { ok: true };
-  // L'installateur (NSIS) remplace l'app : on le lance, puis on ferme l'app pour libérer les fichiers.
   const err = await shell.openPath(target);
   if (err) throw new Error(err);
   setTimeout(() => app.quit(), 800);

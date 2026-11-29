@@ -1,9 +1,5 @@
 @import "tailwindcss";
 
-/*
- * Même identité que le site : noir et blanc uniquement, traits fins, ombres portées nettes.
- * Les états se distinguent par le trait (plein, pointillé, épais) et l'icône, jamais par une couleur.
- */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -104,7 +100,6 @@
   }
 }
 
-/* Apparitions douces (désactivées si l'utilisateur réduit les animations). */
 @keyframes msg-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes toast-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
 .msg-in { animation: msg-in 180ms ease-out; }

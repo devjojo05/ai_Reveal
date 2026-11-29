@@ -14,8 +14,6 @@ export class AdminError extends Error {
   }
 }
 
-/* ─── Utilisateurs ─────────────────────────────────────────────────── */
-
 export async function listUsers(q: string | undefined, page = 1) {
   const where: Prisma.UserWhereInput = q
     ? { OR: [{ email: { contains: q.toLowerCase() } }, { displayName: { contains: q, mode: "insensitive" } }, { creator: { handle: { contains: q.toLowerCase() } } }, { wallets: { some: { address: q.trim() } } }] }
@@ -54,8 +52,6 @@ export async function setRole(actorId: string, userId: string, role: Role, grant
   }
   await audit({ action: grant ? "admin.role_granted" : "admin.role_revoked", actorId, targetType: "user", targetId: userId, metadata: { role } });
 }
-
-/* ─── Produits et modération ───────────────────────────────────────── */
 
 export async function moderateProduct(actorId: string, productId: string, decision: "approve" | "reject" | "suspend" | "feature" | "unfeature", reason?: string) {
   const product = await db.product.findUnique({ where: { id: productId }, include: { creator: true } });
@@ -105,8 +101,6 @@ export async function upsertCategory(actorId: string, id: string | null, raw: un
   return cat;
 }
 
-/* ─── Fournisseurs IA partenaires ──────────────────────────────────── */
-
 export const providerSchema = z.object({
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{2,40}$/),
   name: z.string().trim().min(2).max(60),
@@ -133,14 +127,6 @@ export async function upsertProvider(actorId: string, id: string | null, raw: un
 
 export const providerKeyConfigured = (apiKeyEnv: string) => Boolean(process.env[apiKeyEnv]);
 
-/* ─── Retraits des créateurs ───────────────────────────────────────── */
-
-/**
- * Traitement d'une demande de retrait.
- *  SOLANA : l'admin envoie le versement depuis la trésorerie puis saisit la
- *  signature de la transaction.
- * Le registre n'est débité qu'une fois le versement effectué.
- */
 export async function processPayout(actorId: string, payoutId: string, action: "pay" | "reject", reference?: string, note?: string) {
   const req = await db.payoutRequest.findUnique({ where: { id: payoutId }, include: { creator: true } });
   if (!req) throw new AdminError("payout_not_found", 404);
@@ -172,8 +158,6 @@ export async function processPayout(actorId: string, payoutId: string, action: "
     return r;
   });
 }
-
-/* ─── Signalements et litiges ──────────────────────────────────────── */
 
 export const reportSchema = z.object({
   targetType: z.enum(["PRODUCT", "REVIEW", "USER", "STORE"]),
@@ -215,8 +199,6 @@ export async function resolveDispute(actorId: string, id: string, decision: "ref
   await audit({ action: "admin.dispute_resolved", actorId, targetType: "dispute", targetId: id, metadata: { decision } });
   return r;
 }
-
-/* ─── Statistiques globales ────────────────────────────────────────── */
 
 export async function platformStats(days = 30) {
   const from = new Date(Date.now() - days * 86_400_000);

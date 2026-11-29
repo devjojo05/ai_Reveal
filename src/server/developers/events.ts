@@ -5,7 +5,6 @@ import type { Tx } from "../billing/ledger";
 import { decryptSecret } from "../crypto/secrets";
 import { assertPublicUrl, guardedFetch } from "../ai/url-guard";
 
-/** Événements envoyés aux webhooks des utilisateurs et créateurs. */
 export const WEBHOOK_EVENTS = [
   "order.paid",
   "order.refunded",
@@ -20,7 +19,6 @@ export const WEBHOOK_EVENTS = [
 ] as const;
 export type WebhookEventName = (typeof WEBHOOK_EVENTS)[number];
 
-/** Met en file un événement pour tous les webhooks actifs de l'utilisateur abonnés à cet événement. */
 export async function emitEvent(client: Tx, userId: string, event: WebhookEventName, payload: Prisma.InputJsonValue) {
   const endpoints = await client.webhookEndpoint.findMany({ where: { userId, active: true, events: { has: event } } });
   for (const ep of endpoints) {
@@ -31,14 +29,12 @@ export async function emitEvent(client: Tx, userId: string, event: WebhookEventN
   return endpoints.length;
 }
 
-/** Signature des webhooks sortants : en-tête `AIM-Signature: t=<horodatage>,v1=<HMAC-SHA256>`. */
 export function signPayload(secret: string, timestamp: number, body: string): string {
   return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
 }
 
 const BACKOFF_MIN = [1, 5, 30, 120, 720, 1440];
 
-/** Livre les webhooks en attente (appelé par le worker). Réessaie avec un délai croissant. */
 export async function deliverPendingWebhooks(limit = 50, fetchImpl: typeof fetch = guardedFetch): Promise<number> {
   const due = await db.webhookDelivery.findMany({
     where: { status: "PENDING", nextAttemptAt: { lte: new Date() } },

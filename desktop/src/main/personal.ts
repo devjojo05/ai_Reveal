@@ -7,24 +7,15 @@ import { pipeline } from "node:stream/promises";
 import * as store from "./store";
 import { inspectGguf } from "../../../cli/src/inspect";
 
-/**
- * Modèles personnels : des fichiers GGUF que l'utilisateur ajoute lui-même (fichier du PC,
- * glisser-déposer, lien Hugging Face) pour s'en servir en privé, sans les publier. Ils ne passent
- * pas par la vérification de la plateforme : l'app l'indique (« non vérifié »).
- */
-
 export interface PersonalModel {
   id: string;
   name: string;
   path: string;
   size: number;
   addedAt: string;
-  /** Téléchargé par l'app (supprimé avec l'entrée) ou fichier de l'utilisateur (laissé en place). */
   source: "file" | "url";
   url?: string;
-  /** Empreinte du fichier téléchargé, à comparer avec celle affichée par Hugging Face. */
   sha256?: string;
-  /** Lu dans l'en-tête du fichier. */
   meta?: ModelMeta;
 }
 
@@ -45,7 +36,6 @@ export async function readMeta(file: string): Promise<ModelMeta> {
 const MAX_SIZE = 200 * 2 ** 30;
 const personalDir = () => path.join(store.modelsDir(), "personal");
 
-/** Un vrai GGUF commence par « GGUF ». */
 async function isGguf(file: string) {
   const fh = await open(file, "r");
   try {
@@ -78,7 +68,6 @@ export async function addPersonalFile(file: string, name?: string): Promise<Pers
   return m;
 }
 
-/** Lien de page Hugging Face (…/blob/…) → lien du fichier (…/resolve/…). */
 export function normalizeModelUrl(raw: string): URL {
   const url = new URL(raw.trim());
   if (url.protocol !== "https:") throw new Error("insecure_download");
@@ -144,12 +133,10 @@ export const cancelPersonal = (id: string) => downloads.get(id)?.abort();
 export async function removePersonal(id: string) {
   const m = listPersonal().find((x) => x.id === id);
   if (!m) return;
-  // Seul un fichier téléchargé par l'app est supprimé ; un fichier de l'utilisateur reste à sa place.
   if (m.source === "url" && path.resolve(m.path).startsWith(personalDir() + path.sep)) await rm(m.path, { force: true });
   save(listPersonal().filter((x) => x.id !== id));
 }
 
-/** Efface tous les modèles personnels téléchargés par l'app (les fichiers de l'utilisateur restent en place). */
 export async function wipePersonal() {
   for (const d of downloads.values()) d.abort();
   await rm(personalDir(), { recursive: true, force: true });

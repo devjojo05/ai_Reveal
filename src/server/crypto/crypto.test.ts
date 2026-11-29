@@ -39,7 +39,6 @@ describe("rotation de la clé de chiffrement", () => {
     const { currentKeyId, needsReencryption } = await import("./secrets");
     const oldKey = rb(32).toString("base64");
     const newKey = rb(32).toString("base64");
-    // Secret historique au format v1, chiffré avec l'ancienne clé.
     const iv = rb(12);
     const c = createCipheriv("aes-256-gcm", Buffer.from(oldKey, "base64"), iv);
     const data = Buffer.concat([c.update("ancien-secret", "utf8"), c.final()]);

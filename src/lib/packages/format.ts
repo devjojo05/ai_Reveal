@@ -1,18 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { open, rename, rm, type FileHandle } from "node:fs/promises";
 
-/**
- * Format AIMENC01 : fichier de modèle chiffré par blocs (AES-256-GCM).
- *
- *   en-tête (64 octets) : "AIMENC01" | taille de bloc u32 LE | taille en clair u64 LE | préfixe de nonce (8) | réservé
- *   blocs               : chiffré(bloc i) || étiquette GCM (16 octets), pour i = 0 … n-1
- *
- * Nonce du bloc i = préfixe (8 octets) || i (u32 BE). Données authentifiées = en-tête || i || drapeau « dernier bloc » :
- * un bloc modifié, déplacé, ou un fichier tronqué est détecté. Le chiffrement par blocs permet de vérifier et
- * de déchiffrer en flux (téléchargements de plusieurs Go, reprise sur coupure).
- * Même code dans le serveur, la CLI et l'app de bureau.
- */
-
 export const MAGIC = Buffer.from("AIMENC01", "ascii");
 export const HEADER_SIZE = 64;
 export const TAG_SIZE = 16;
@@ -98,7 +86,6 @@ export function decryptChunk(key: Buffer, header: EncHeader, i: number, sealed: 
   }
 }
 
-/** Taille (chiffrée) du bloc i. */
 function sealedLength(header: EncHeader, i: number): number {
   const n = chunkCount(header.plainSize, header.chunkSize);
   if (i < n - 1) return header.chunkSize + TAG_SIZE;
@@ -125,7 +112,6 @@ export interface EncryptResult {
 
 export type Progress = (done: bigint, total: bigint) => void;
 
-/** Chiffre `src` vers `dst` (écrit dans un fichier temporaire, renommé à la fin). */
 export async function encryptFile(src: string, dst: string, key: Buffer, opts: { chunkSize?: number; onProgress?: Progress } = {}): Promise<EncryptResult> {
   assertKey(key);
   const chunkSize = opts.chunkSize ?? DEFAULT_CHUNK_SIZE;
@@ -166,10 +152,6 @@ export async function encryptFile(src: string, dst: string, key: Buffer, opts: {
   }
 }
 
-/**
- * Déchiffre `src` vers `dst`. Chaque bloc est authentifié ; l'empreinte du contenu en clair est
- * comparée à `expectedSha256Plain` si elle est fournie. Le fichier n'apparaît sous `dst` qu'une fois vérifié.
- */
 export async function decryptFile(src: string, dst: string, key: Buffer, opts: { expectedSha256Plain?: string; onProgress?: Progress } = {}): Promise<{ size: bigint; sha256Plain: string }> {
   assertKey(key);
   const tmp = `${dst}.part`;
@@ -210,10 +192,6 @@ export async function decryptFile(src: string, dst: string, key: Buffer, opts: {
   }
 }
 
-/**
- * Déchiffrement en flux, alimenté par morceaux de taille quelconque (téléchargement, lecture disque).
- * Calcule les empreintes du chiffré et du clair ; `onPlain` reçoit chaque bloc déchiffré, dans l'ordre.
- */
 export function createStreamDecryptor(key: Buffer, onPlain?: (plain: Buffer, index: number) => void | Promise<void>) {
   assertKey(key);
   const he = createHash("sha256");

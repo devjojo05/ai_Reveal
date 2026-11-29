@@ -1,7 +1,3 @@
-/**
- * Rôles et permissions. Une seule source de vérité, utilisée côté serveur
- * (contrôle d'accès réel) et côté interface (affichage des menus).
- */
 export const ROLES = ["USER", "CREATOR", "DEVELOPER", "ENTERPRISE", "ADMIN", "SUPER_ADMIN"] as const;
 export type RoleName = (typeof ROLES)[number];
 

@@ -1,13 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-/**
- * Exécuté avant chaque page :
- *  1. Content Security Policy à nonce : un nombre aléatoire par requête, que Next.js appose sur ses
- *     propres scripts. Aucun script inline sans ce nonce ne s'exécute : une injection de HTML ne
- *     peut plus lancer de JavaScript (pas de 'unsafe-inline' pour les scripts).
- *  2. Domaines personnalisés des créateurs : servis par /domain/<hôte> (qui renvoie vers le
- *     téléchargement de l'app si le domaine a été vérifié).
- */
 const appHost = (() => {
   try {
     return new URL(process.env.APP_URL ?? "http://localhost:3000").host;
@@ -28,7 +20,6 @@ export function contentSecurityPolicy(nonce: string) {
   const dev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
-    // 'strict-dynamic' : les scripts chargés par un script à nonce sont permis ; rien d'autre.
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' https: data: blob:",
@@ -52,7 +43,6 @@ export function proxy(req: NextRequest) {
   const policy = contentSecurityPolicy(nonce);
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
-  // Next.js lit la politique de la requête pour apposer le nonce sur ses scripts.
   headers.set("content-security-policy", policy);
 
   const host = req.headers.get("host") ?? "";
@@ -70,6 +60,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Les API, les fichiers statiques et les ressources Next.js ont leurs propres en-têtes (next.config.ts).
   matcher: ["/((?!api|_next|favicon|icon|.*\\..*).*)"],
 };

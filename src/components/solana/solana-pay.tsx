@@ -20,7 +20,6 @@ export function SolanaPay({ orderId, payment, amountLabel, shares, confirmUrl, o
   payment: ExpectedPaymentView;
   amountLabel: string;
   shares: { creator: string; platform: string };
-  /** Adresse de confirmation (par défaut : session de l'acheteur). La page de paiement de l'app de bureau passe un lien signé. */
   confirmUrl?: string;
   onPaid?: () => void;
 }) {
@@ -34,7 +33,6 @@ export function SolanaPay({ orderId, payment, amountLabel, shares, confirmUrl, o
   const [signature, setSignature] = useState<string | null>(null);
   const polling = useRef(false);
 
-  // Après l'envoi, on interroge le serveur jusqu'à la finalisation on-chain.
   useEffect(() => {
     if (state !== "confirming" || !signature || polling.current) return;
     polling.current = true;

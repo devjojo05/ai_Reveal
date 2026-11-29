@@ -43,12 +43,6 @@ function CheckList({ checks }: { checks: Check[] }) {
   );
 }
 
-/**
- * Vérification des IA : la plateforme contrôle automatiquement chaque version (modèle réellement chargé
- * et testé, code exécuté sans réseau, contenu et licence relus) et publie celles qui passent tout (badge
- * orange). Ici : les versions mises en attente (contrôle impossible sur ce serveur), les décisions
- * automatiques récentes, et la vérification manuelle facultative (badge vert).
- */
 export default async function AdminPackagesPage() {
   const user = await requirePermission("admin.access", "/admin/packages");
   const { t, locale } = await getDictionary();

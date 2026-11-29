@@ -26,7 +26,6 @@ export function priceFrom(plans: CatalogItem["plans"]) {
   return `${money(p.priceAmount, p.currency)}${p.interval === "MONTH" ? t(" / mois", " / month") : p.interval === "YEAR" ? t(" / an", " / year") : ""}`;
 }
 
-/** Catalogue des IA exécutables sur ce PC. */
 export function Catalog({ nav, initialQuery }: { nav: Nav; initialQuery?: string }) {
   const [q, setQ] = useState(initialQuery ?? "");
   const [items, setItems] = useState<CatalogItem[] | null>(null);

@@ -18,36 +18,17 @@ import { minFreeDiskBytes, platformSigningKey, storagePath } from "./common";
 import { runModelVerifier, verifyTimeoutMs, type ModelVerifier, type ModelVerifyInfo } from "./model-verify";
 import { runWebVerifier, type WebVerifier } from "./web-verify";
 
-/**
- * Vérification automatique d'un paquet, qui remplace la validation manuelle :
- *  - intégrité : chaque fichier (hébergé par la plateforme ou chez le développeur) est relu en entier,
- *    déchiffré bloc par bloc (authentifié) ; tailles et empreintes doivent correspondre à la déclaration ;
- *  - format : un modèle llama.cpp doit être un vrai fichier GGUF ;
- *  - modèle (chaque variante) : chargé par le vrai moteur llama.cpp dans un processus isolé, chaque
- *    tenseur validé, tokeniseur testé, vraie génération de texte, ressources nécessaires mesurées ;
- *  - code (IA en JS/WASM) : antivirus, relevé des API sensibles, puis exécution réelle dans un Chromium
- *    sans réseau, où la moindre tentative de connexion vaut refus ;
- *  - contenu : règles automatiques et relecture par Claude (si configurée) de la fiche et des prompts ;
- *  - licence : une licence non commerciale interdit les offres payantes.
- * Décision : tout réussi → paquet signé et publié (badge orange, vert après une vérification manuelle) ;
- * un échec → refusé avec les raisons ; un contrôle indispensable impossible sur ce serveur (moteur ou
- * navigateur absent, modèle trop gros, relecture exigée non configurée) → en attente d'un administrateur.
- * Aucun contrôle n'est présenté comme réussi s'il n'a pas eu lieu : il est alors « non effectué » avec la raison.
- */
-
 export type CheckStatus = "ok" | "failed" | "warning" | "skipped";
 export interface CheckResult {
   name: string;
   status: CheckStatus;
   detail: string;
-  /** Contrôle indispensable qui n'a pas pu avoir lieu : la décision revient à un administrateur. */
   hold?: boolean;
 }
 
 const STALE_MS = 30 * 60_000;
 const MAX_SCANNED_BYTES = 512 * 1024 * 1024;
 
-/** File d'attente producteur → consommateur, avec contre-pression (le lecteur GGUF tire les blocs déchiffrés). */
 function pullQueue(max = 4) {
   const items: Buffer[] = [];
   let ended = false;
@@ -80,7 +61,6 @@ function pullQueue(max = 4) {
       waiter?.(null);
       waiter = null;
     },
-    /** Le consommateur a fini (ou échoué) : les blocs suivants sont ignorés. */
     close() {
       closed = true;
       items.length = 0;
@@ -94,7 +74,6 @@ async function* platformSource(storageKey: string): AsyncGenerator<Buffer> {
   for await (const chunk of createReadStream(storagePath(storageKey), { highWaterMark: 1 << 20 })) yield chunk as Buffer;
 }
 
-/** Téléchargement d'un fichier externe : https, adresses publiques uniquement, redirections contrôlées une à une. */
 async function* externalSource(rawUrl: string, fetchImpl: typeof fetch = guardedFetch): AsyncGenerator<Buffer> {
   let url = rawUrl;
   let res: Response | null = null;
@@ -116,8 +95,6 @@ async function* externalSource(rawUrl: string, fetchImpl: typeof fetch = guarded
     yield Buffer.from(value);
   }
 }
-
-/* ─── Antivirus ────────────────────────────────────────────────────── */
 
 function run(cmd: string, args: string[], timeoutMs: number): Promise<{ code: number | null; out: string } | null> {
   return new Promise((resolve) => {
@@ -142,7 +119,6 @@ function run(cmd: string, args: string[], timeoutMs: number): Promise<{ code: nu
   });
 }
 
-/** ClamAV (serveurs Linux) ou Microsoft Defender (Windows). Absent : contrôle « non effectué », jamais « réussi ». */
 export async function scanWithAntivirus(file: string): Promise<CheckResult> {
   const name = `antivirus:${path.basename(file)}`;
   const clam = process.env.CLAMSCAN_PATH || "clamscan";
@@ -153,7 +129,6 @@ export async function scanWithAntivirus(file: string): Promise<CheckResult> {
   const defender = path.join(process.env.ProgramFiles ?? "C:\\Program Files", "Windows Defender", "MpCmdRun.exe");
   if (process.platform === "win32" && existsSync(defender)) {
     const d = await run(defender, ["-Scan", "-ScanType", "3", "-File", path.resolve(file), "-DisableRemediation"], 300_000);
-    // Code 2 = menace trouvée OU erreur d'analyse (« Failed with hr = … ») : la sortie fait la différence.
     if (d && d.code === 0) return { name, status: "ok", detail: "Microsoft Defender : aucune menace" };
     if (d && d.code === 2 && !/failed with hr/i.test(d.out)) return { name, status: "failed", detail: `Microsoft Defender : menace détectée${/Threat\s*:?\s*(\S+)/i.exec(d.out)?.[1] ? ` (${/Threat\s*:?\s*(\S+)/i.exec(d.out)![1]})` : ""}` };
     return { name, status: "skipped", detail: `Microsoft Defender n'a pas pu analyser le fichier (code ${d?.code ?? "?"})` };
@@ -161,7 +136,6 @@ export async function scanWithAntivirus(file: string): Promise<CheckResult> {
   return { name, status: "skipped", detail: "Configuration requise : aucun antivirus (ClamAV ou Microsoft Defender) sur le serveur" };
 }
 
-/** Relevé des API sensibles dans le code d'une IA (le bac à sable bloque déjà le réseau et les fichiers). */
 export function analyzeCode(source: string): CheckResult {
   const patterns: [RegExp, string][] = [
     [/\bfetch\s*\(/, "fetch"], [/XMLHttpRequest/, "XMLHttpRequest"], [/\bWebSocket\b/, "WebSocket"], [/\bEventSource\b/, "EventSource"],
@@ -175,19 +149,15 @@ export function analyzeCode(source: string): CheckResult {
     : { name: "code:api", status: "ok", detail: "Aucune API réseau ou d'évaluation dynamique relevée" };
 }
 
-/* ─── Contrôle d'un fichier ────────────────────────────────────────── */
-
 interface FileCheckOutput {
   results: CheckResult[];
   model?: ModelSummary;
-  /** Contenu déchiffré conservé pour la suite des contrôles (supprimé avec le dossier temporaire). */
   plainPath: string | null;
 }
 
 async function checkFile(file: PackageFile, key: Buffer, runtime: "LLAMA_CPP" | "WEB", opts: { fetchImpl?: typeof fetch; tmpDir: string; keepAll: boolean }): Promise<FileCheckOutput> {
   const results: CheckResult[] = [];
   const wantsGguf = runtime === "LLAMA_CPP" && file.role === "MODEL";
-  // Contenu déchiffré gardé le temps des contrôles : code (antivirus), modèle (test par le moteur), IA web (bac à sable).
   const keepPlain = opts.keepAll || (file.role !== "MODEL" && file.size <= BigInt(MAX_SCANNED_BYTES));
   const queue = wantsGguf ? pullQueue() : null;
   const ggufPromise = queue ? readGguf(new ByteReader(() => queue.next())).then(summarize).finally(() => queue.close()) : null;
@@ -237,7 +207,6 @@ async function checkFile(file: PackageFile, key: Buffer, runtime: "LLAMA_CPP" | 
   const intact = results.every((r) => r.status !== "failed");
   if (plainPath && intact && file.role !== "MODEL") {
     const av = await scanWithAntivirus(plainPath);
-    // Le code s'exécute chez les acheteurs : son analyse antivirus est indispensable.
     results.push(file.role === "CODE" && av.status === "skipped" ? { ...av, hold: true } : av);
     if (file.role === "CODE") {
       const text = await readFile(plainPath, "utf8");
@@ -249,11 +218,8 @@ async function checkFile(file: PackageFile, key: Buffer, runtime: "LLAMA_CPP" | 
   return { results, model, plainPath: intact ? plainPath : null };
 }
 
-/* ─── Contrôle d'un paquet et décision ─────────────────────────────── */
-
 export interface CheckOptions {
   fetchImpl?: typeof fetch;
-  /** Tests : vérificateurs et relecture remplaçables. */
   verifyModel?: ModelVerifier;
   verifyWeb?: WebVerifier;
   aiClient?: Pick<Anthropic, "beta">;
@@ -293,10 +259,6 @@ type LlamaCfg = Record<string, unknown> & {
   gpu?: boolean;
 };
 
-/**
- * Exécute les contrôles d'un paquet en CHECKING, puis décide. Réservation atomique : un seul contrôle
- * à la fois, repris par le worker s'il a été interrompu depuis plus de 30 minutes.
- */
 export async function runPackageChecks(packageId: string, opts: CheckOptions = {}) {
   const now = new Date();
   const { count } = await db.modelPackage.updateMany({
@@ -317,7 +279,7 @@ export async function runPackageChecks(packageId: string, opts: CheckOptions = {
   const maxLoadBytes = maxLoadGb * 2 ** 30;
   const cfg = (pkg.config ?? {}) as LlamaCfg;
   const key = Buffer.from(decryptSecret(pkg.contentKeyEncrypted), "base64");
-  const tmpRoot = process.env.REVIEW_TMP_DIR ? path.resolve(/*turbopackIgnore: true*/ process.env.REVIEW_TMP_DIR) : os.tmpdir();
+  const tmpRoot = process.env.REVIEW_TMP_DIR ? path.resolve( process.env.REVIEW_TMP_DIR) : os.tmpdir();
   await mkdir(tmpRoot, { recursive: true });
   const tmpDir = await mkdtemp(path.join(tmpRoot, "aim-check-"));
   const results: CheckResult[] = [];
@@ -327,12 +289,10 @@ export async function runPackageChecks(packageId: string, opts: CheckOptions = {
   let modelInfo: ModelVerifyInfo | undefined;
   let sample: string | null = null;
   try {
-    // Contenu complet nécessaire au test réel : IA web (tous ses fichiers), modèle (chaque variante).
     const total = pkg.files.reduce((n, f) => n + f.size, 0n);
     const room = (await freeBytes(tmpRoot)) - minFreeDiskBytes();
     const keepWeb = pkg.runtime === "WEB" && total <= BigInt(maxLoadBytes) && total <= room;
     for (const file of pkg.files) {
-      // Un seul modèle déchiffré à la fois sur le disque : testé puis supprimé avant le suivant.
       const keepModel = pkg.runtime === "LLAMA_CPP" && file.role === "MODEL" && file.size <= BigInt(maxLoadBytes) && file.size <= room;
       const out = await checkFile(file, key, pkg.runtime, { fetchImpl: opts.fetchImpl, tmpDir, keepAll: keepWeb || keepModel });
       results.push(...out.results);
@@ -377,7 +337,6 @@ export async function runPackageChecks(packageId: string, opts: CheckOptions = {
       }
     }
 
-    // Contenu de la publication : fiche, prompts, suggestions, fiche du modèle, exemple de réponse.
     const texts = listingTexts(pkg.product, cfg);
     results.push(heuristicPolicy(texts));
     if (aiPolicy !== "off" && results.every((r) => r.status !== "failed")) {
@@ -426,7 +385,6 @@ export async function runPackageChecks(packageId: string, opts: CheckOptions = {
   await emitEvent(db, pkg.product.creator.userId, final === "APPROVED" ? "package.approved" : final === "CHECK_FAILED" ? "package.rejected" : "package.held", {
     packageId, productId: pkg.productId, version: pkg.version.version, reason: reviewNote,
   });
-  // La fiche suit : publiée si elle était soumise et que tout est bon, refusée si sa seule version l'est.
   const { autoReviewProduct } = await import("../review/product-review");
   await autoReviewProduct(pkg.productId, { aiClient: opts.aiClient }).catch((e) =>
     console.error(JSON.stringify({ level: "error", scope: "product-review", productId: pkg.productId, error: e instanceof Error ? e.message : String(e) })),
@@ -434,7 +392,6 @@ export async function runPackageChecks(packageId: string, opts: CheckOptions = {
   return final;
 }
 
-/** Worker : contrôles en attente ou interrompus. */
 export async function runPendingPackageChecks(): Promise<number> {
   const pending = await db.modelPackage.findMany({
     where: { status: "CHECKING", OR: [{ checkStartedAt: null }, { checkStartedAt: { lt: new Date(Date.now() - STALE_MS) } }] },

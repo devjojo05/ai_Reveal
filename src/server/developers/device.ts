@@ -7,22 +7,9 @@ import { decryptSecret, encryptSecret } from "../crypto/secrets";
 import { generateToken, hashToken } from "../crypto/tokens";
 import { createApiKey } from "./api-keys";
 
-/**
- * Connexion de l'outil en ligne de commande (« device authorization flow »).
- *
- *  1. `aimarket login` demande un couple (code secret, code court) ;
- *  2. le terminal affiche le code court et ouvre /cli/authorize ;
- *  3. l'utilisateur, connecté par son wallet, vérifie le code et approuve ;
- *  4. la CLI, qui interroge régulièrement le serveur, reçoit UNE fois une clé
- *     API dédiée (périmètres « run » et « studio », jamais l'administration).
- *
- * Le wallet ne quitte jamais le navigateur ; la clé est révocable à tout moment
- * dans l'espace développeur.
- */
-
 export const DEVICE_TTL_MS = 10 * 60_000;
 export const POLL_INTERVAL_S = 3;
-const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sans 0/O, 1/I/L
+const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 export class DeviceError extends Error {
   constructor(public readonly code: string, public readonly status = 400) {
@@ -58,7 +45,6 @@ export async function startDeviceLogin(clientKey: string, rawClientName: unknown
   };
 }
 
-/** Demande en attente, pour la page d'approbation. */
 export async function findPendingRequest(rawCode: string) {
   const code = normalizeUserCode(rawCode);
   const req = await db.cliDeviceRequest.findUnique({ where: { userCode: code } });
@@ -66,7 +52,6 @@ export async function findPendingRequest(rawCode: string) {
   return req;
 }
 
-/** Approbation (ou refus) par l'utilisateur connecté. Crée la clé API dédiée. */
 export async function decideDeviceLogin(userId: string, rawCode: string, approve: boolean) {
   const code = normalizeUserCode(rawCode);
   const limit = await rateLimit(`cli-approve:${userId}`, 20, 10 * 60_000);
@@ -79,7 +64,6 @@ export async function decideDeviceLogin(userId: string, rawCode: string, approve
     return { approved: false };
   }
   const { key, record } = await createApiKey(userId, { name: `CLI · ${req.clientName}`.slice(0, 60), scopes: ["run", "studio", "library"], rateLimitPerMin: 240 }, { notify: false });
-  // Transition atomique : une demande ne peut être approuvée qu'une fois.
   const { count } = await db.cliDeviceRequest.updateMany({
     where: { id: req.id, status: "PENDING" },
     data: { status: "APPROVED", userId, apiKeyId: record.id, keyEncrypted: encryptSecret(key), approvedAt: new Date() },
@@ -100,7 +84,6 @@ export type PollResult =
   | { status: "expired" }
   | { status: "approved"; apiKey: string };
 
-/** Interrogation par la CLI. La clé n'est remise qu'une seule fois puis effacée du serveur. */
 export async function pollDeviceLogin(deviceCode: unknown): Promise<PollResult> {
   if (typeof deviceCode !== "string" || deviceCode.length < 20 || deviceCode.length > 100) throw new DeviceError("device_code_invalid");
   const deviceCodeHash = hashToken(deviceCode);
@@ -112,7 +95,6 @@ export async function pollDeviceLogin(deviceCode: unknown): Promise<PollResult> 
   if (req.status === "CONSUMED") return { status: "expired" };
   if (req.status === "PENDING") return req.expiresAt < new Date() ? { status: "expired" } : { status: "pending", interval: POLL_INTERVAL_S };
 
-  // APPROVED : remise unique, atomique.
   const { count } = await db.cliDeviceRequest.updateMany({
     where: { id: req.id, status: "APPROVED" },
     data: { status: "CONSUMED", keyEncrypted: null },
@@ -121,7 +103,6 @@ export async function pollDeviceLogin(deviceCode: unknown): Promise<PollResult> 
   return { status: "approved", apiKey: decryptSecret(req.keyEncrypted) };
 }
 
-/** Nettoyage (worker) : demandes expirées. */
 export async function purgeDeviceRequests(): Promise<number> {
   const { count } = await db.cliDeviceRequest.deleteMany({
     where: { OR: [{ expiresAt: { lt: new Date(Date.now() - 86_400_000) } }, { status: "CONSUMED", createdAt: { lt: new Date(Date.now() - 86_400_000) } }] },

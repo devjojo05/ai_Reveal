@@ -2,7 +2,6 @@ import { apiError, ok, route } from "@/server/http";
 import { getProductPage, verificationOf } from "@/server/catalog/catalog";
 import { getCurrentUser } from "@/server/auth/current";
 
-/** GET /api/v1/products/:slug — fiche produit publique. */
 export const GET = route<{ params: Promise<{ slug: string }> }>(async (_req, ctx) => {
   const { slug } = await ctx.params;
   const user = await getCurrentUser();
@@ -11,7 +10,6 @@ export const GET = route<{ params: Promise<{ slug: string }> }>(async (_req, ctx
   const { creator, activeVersion, ...product } = page.product;
   const { payoutWallet, userId, ...publicCreator } = creator;
   void payoutWallet; void userId;
-  // IA locale : moteur, taille, variantes, fiche du modèle et configuration minimale (jamais les instructions système du créateur).
   const pkg = activeVersion?.package?.status === "APPROVED" ? activeVersion.package : null;
   const cfg = (pkg?.config ?? {}) as Record<string, unknown>;
   const meta = (pkg?.metadata ?? {}) as { model?: Record<string, unknown>; variants?: { label: string; sizeBytes: string; quantization: string | null; minRamGb: number | null; minVramGb: number | null }[]; totalSize?: string };

@@ -1,6 +1,3 @@
-// Construit l'app de bureau : processus principal et preloads (esbuild), interface (Vite + React + Tailwind).
-// La clé publique de signature de la plateforme est intégrée ici : l'app refuse tout paquet ou licence
-// qu'elle ne peut pas vérifier avec elle.
 import { build as esbuild } from "esbuild";
 import { build as vite } from "vite";
 import react from "@vitejs/plugin-react";
@@ -19,7 +16,6 @@ function readEnv(file) {
   );
 }
 const env = { ...readEnv(path.join(repo, ".env")), ...process.env };
-// Clé actuelle + clé(s) suivante(s) (rotation sans casser les apps installées).
 const signingKeys = [env.PACKAGE_SIGNING_PUBLIC_KEY, ...(env.PACKAGE_SIGNING_PUBLIC_KEYS_NEXT ?? "").split(",")].map((k) => (k ?? "").trim()).filter(Boolean);
 if (!signingKeys.length) console.warn("! PACKAGE_SIGNING_PUBLIC_KEY absente : l'app refusera tous les paquets (Configuration requise). Voir npm run keys:signing.");
 const server = env.AIMARKET_DESKTOP_SERVER || env.APP_URL || "http://localhost:3000";
@@ -37,7 +33,7 @@ const common = {
   define: {
     __SIGNING_PUBLIC_KEYS__: JSON.stringify(signingKeys),
     __DEFAULT_SERVER__: JSON.stringify(server),
-    __APP_VERSION__: JSON.stringify(process.env.AIMARKET_BUILD_VERSION || pkg.version), // AIMARKET_BUILD_VERSION : tests de mise à jour uniquement
+    __APP_VERSION__: JSON.stringify(process.env.AIMARKET_BUILD_VERSION || pkg.version),
     __CLI_VERSION__: JSON.stringify(`desktop-${pkg.version}`),
   },
 };

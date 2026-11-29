@@ -4,14 +4,6 @@ import { signDocument, type ManifestVariant, type PackageManifest } from "@/lib/
 import { PackageError, requireSigningKey } from "./common";
 import { deleteStoredFiles } from "./packages";
 
-/**
- * Décisions sur les paquets. La vérification automatique valide elle-même les paquets qui passent
- * tous les contrôles (acteur « système ») ; un administrateur tranche les paquets mis en attente et
- * peut, en plus, vérifier manuellement une version publiée (badge vert au lieu d'orange).
- * À la validation, la plateforme signe le manifeste (contenu exact, moteur, permissions, variantes) :
- * l'app de bureau n'exécute que des paquets signés, et refuse un fichier dont l'empreinte diffère.
- */
-
 export async function listPackagesForReview() {
   return db.modelPackage.findMany({
     where: { status: { in: ["IN_REVIEW", "CHECKING"] } },
@@ -31,7 +23,6 @@ type ManifestSource = {
   files: { id: string; path: string; role: "MODEL" | "CODE" | "ASSET"; size: bigint; encryptedSize: bigint; chunkSize: number; sha256Plain: string; sha256Encrypted: string; hosting: "PLATFORM" | "EXTERNAL"; url: string | null }[];
 };
 
-/** Variantes signées : une par fichier GGUF, avec les ressources mesurées par la vérification. */
 function manifestVariants(pkg: ManifestSource): ManifestVariant[] | undefined {
   if (pkg.runtime !== "LLAMA_CPP") return undefined;
   const models = pkg.files.filter((f) => f.role === "MODEL").sort((a, b) => a.path.localeCompare(b.path));
@@ -70,10 +61,6 @@ export function buildManifest(pkg: ManifestSource, approvedAt: Date): PackageMan
   };
 }
 
-/**
- * Valide et signe un paquet. actorId null : décision de la vérification automatique.
- * Validé par un administrateur (paquet mis en attente), la version est aussi « vérifiée manuellement ».
- */
 export async function approvePackage(actorId: string | null, packageId: string, note?: string) {
   const { key } = requireSigningKey();
   const pkg = await db.modelPackage.findUnique({ where: { id: packageId }, include: { files: true, version: true, product: true } });
@@ -88,7 +75,6 @@ export async function approvePackage(actorId: string | null, packageId: string, 
       data: { status: "APPROVED", signedManifest: payload, signature, reviewNote: note ?? null, reviewedById: actorId, reviewedAt: approvedAt },
     });
     if (count !== 1) throw new PackageError("package_not_in_review", 409);
-    // La version validée devient la version active : les acheteurs la reçoivent à la prochaine synchronisation.
     await tx.productVersion.updateMany({ where: { productId: pkg.productId, status: "ACTIVE", NOT: { id: pkg.versionId } }, data: { status: "ARCHIVED" } });
     await tx.productVersion.update({
       where: { id: pkg.versionId },
@@ -111,7 +97,6 @@ export async function rejectPackage(actorId: string, packageId: string, note: st
   return { status: "REJECTED" as const };
 }
 
-/** Relance la vérification automatique (après un changement de configuration du serveur, par exemple). */
 export async function recheckPackage(actorId: string, packageId: string) {
   const { count } = await db.modelPackage.updateMany({
     where: { id: packageId, status: { in: ["IN_REVIEW", "CHECK_FAILED"] } },
@@ -124,10 +109,6 @@ export async function recheckPackage(actorId: string, packageId: string) {
   return { status: "CHECKING" as const };
 }
 
-/**
- * Vérification manuelle d'une version déjà validée automatiquement : un administrateur a examiné
- * le contenu ; le badge passe d'orange à vert. Annulable (retour à orange).
- */
 export async function setManualVerification(actorId: string, versionId: string, verified: boolean) {
   const version = await db.productVersion.findUnique({ where: { id: versionId }, include: { package: { select: { status: true } } } });
   if (!version) throw new PackageError("version_not_found", 404);
@@ -137,7 +118,6 @@ export async function setManualVerification(actorId: string, versionId: string, 
   return { verified };
 }
 
-/** Retrait d'un paquet déjà validé (problème découvert après coup) : les apps le désactivent à la synchronisation. */
 export async function revokePackage(actorId: string, packageId: string, reason: string) {
   if (!reason?.trim()) throw new PackageError("reason_required");
   const pkg = await db.modelPackage.findUnique({ where: { id: packageId }, include: { product: true } });
@@ -149,7 +129,6 @@ export async function revokePackage(actorId: string, packageId: string, reason: 
     if (pkg.product.activeVersionId === pkg.versionId) await tx.product.update({ where: { id: pkg.productId }, data: { activeVersionId: null } });
     await audit({ action: "admin.package_revoked", actorId, targetType: "package", targetId: packageId, metadata: { reason: reason.trim() } }, tx);
   });
-  // Plus distribué : les fichiers hébergés par la plateforme sont supprimés (les apps suppriment leur copie à la synchronisation).
   await deleteStoredFiles(packageId);
   return { status: "REVOKED" as const };
 }

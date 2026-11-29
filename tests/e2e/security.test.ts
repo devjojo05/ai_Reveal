@@ -1,10 +1,3 @@
-/**
- * Sécurité, sur le vrai serveur HTTP : politique de contenu à nonce, en-têtes, confirmation par
- * signature du wallet pour les actions sensibles, clés API qui ne peuvent ni détourner l'argent
- * ni se maintenir après déconnexion.
- *
- *   npm run build && ALLOW_PRIVATE_URLS=true npm start   puis   npm run test:e2e
- */
 import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
@@ -68,9 +61,7 @@ describe("confirmation par le wallet (actions sensibles)", () => {
     const refused = await user.call("/api/v1/me/email", { method: "DELETE" });
     expect(refused.status).toBe(401);
     expect(refused.json.error.code).toBe("reauth_required");
-    // La page de connexion accepte la reconfirmation d'une session existante.
     expect((await user.call("/login?reauth=1&next=%2Fdashboard")).status).toBe(200);
-    // Nouvelle signature : nouvelle session confirmée, l'ancienne est fermée.
     const before = await db.session.count({ where: { userId: await userId(), revokedAt: null } });
     await user.login();
     expect(await db.session.count({ where: { userId: await userId(), revokedAt: null } })).toBe(before);
@@ -97,7 +88,6 @@ describe("clés API", () => {
     const byKey = await user.call("/api/v1/studio/creator", { method: "PATCH", bearer: key, body: { payoutWallet: other } });
     expect(byKey.status).toBe(403);
     expect(byKey.json.error.code).toBe("api_key_not_allowed");
-    // Les autres champs du profil restent modifiables par la CLI.
     expect((await user.call("/api/v1/studio/creator", { method: "PATCH", bearer: key, body: { bio: "Profil mis à jour par la CLI" } })).status).toBe(200);
     const unlinked = await user.call("/api/v1/studio/creator", { method: "PATCH", body: { payoutWallet: other } });
     expect(unlinked.status).toBe(422);

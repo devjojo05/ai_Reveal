@@ -7,12 +7,6 @@ import type { Reporter } from "../../../cli/src/report";
 import { api } from "./session";
 import type { PublishForm } from "../shared/ipc";
 
-/**
- * Publication depuis l'app (glisser un modèle, remplir la fiche) : l'app écrit un projet
- * aimarket.json et utilise exactement le même code que la CLI (chiffrement local, envoi avec
- * reprise, contrôles, soumission). Le modèle est chiffré sur ce PC avant de partir.
- */
-
 const slug = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "ia";
 
 async function listFiles(root: string, rel = ""): Promise<{ path: string; src: string }[]> {
@@ -65,7 +59,6 @@ export async function publish(form: PublishForm, report: Reporter) {
     );
     local = {
       runtime: "llama.cpp",
-      // Un seul fichier : « model » ; plusieurs : variantes au choix de l'acheteur (conseil selon son PC).
       ...(variants.length === 1 ? { model: variants[0]!.path } : { variants: variants.map((v) => ({ src: v.path, label: v.label.trim() || path.basename(v.path, ".gguf") })) }),
       ...(form.hostingBaseUrl ? { hosting: { baseUrl: form.hostingBaseUrl } } : {}),
       ...(card ? { card } : {}),
@@ -100,7 +93,6 @@ export async function publish(form: PublishForm, report: Reporter) {
   return deploy(api(), manifest, { dir, submit: form.submit, dryRun: false }, report);
 }
 
-/** Copie d'un modèle vers le projet (inutilisé par défaut : le modèle est lu sur place). */
 export async function copyInto(dir: string, file: string) {
   const target = path.join(dir, path.basename(file));
   await copyFile(file, target);

@@ -12,11 +12,6 @@ import { PayClient } from "./pay-client";
 export const metadata = { title: "Paiement", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-/**
- * /pay/:commande?t=… — page de paiement ouverte par l'app de bureau. Le wallet (Phantom, Solflare…)
- * vit dans le navigateur : on signe ici, puis on revient dans l'app, qui voit le paiement confirmé.
- * Le lien signé remplace la session ; il ne permet que de payer cette commande.
- */
 export default async function PayPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> }) {
   const [{ id }, { t: token }] = await Promise.all([params, searchParams]);
   if (!verifyPayToken(id, token)) notFound();

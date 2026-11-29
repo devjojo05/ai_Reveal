@@ -6,8 +6,6 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 coverage
-target
-.anchor
 cli/dist
 public/cli
 desktop/node_modules

@@ -1,7 +1,3 @@
-/**
- * Applique les migrations à la base de développement ET à la base de tests.
- *   npm run db:setup      (PostgreSQL doit tourner : npm run db:start)
- */
 import "dotenv/config";
 import { execSync } from "node:child_process";
 

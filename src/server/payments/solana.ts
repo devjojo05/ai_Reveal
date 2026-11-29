@@ -14,16 +14,6 @@ import { computeSplit } from "@/lib/money";
 import { BillingError, fulfillOrder } from "../billing/orders";
 import { brand } from "@/config/brand";
 
-/**
- * Paiements Solana (SOL et USDC) — non custodial.
- *
- * L'acheteur signe dans SON wallet une transaction qui verse directement la
- * part du créateur à son adresse et la part de la plateforme (commission) à la
- * trésorerie. Le serveur ne détient aucune clé privée : il vérifie on-chain,
- * au niveau de confirmation « finalized », que les montants exacts ont été
- * reçus avant d'accorder l'accès. Jamais de seed phrase demandée.
- */
-
 export type Cluster = "devnet" | "testnet" | "mainnet-beta";
 
 export const USDC_MINTS: Record<Cluster, string> = {
@@ -71,7 +61,6 @@ export interface ExpectedPayment {
   cluster: Cluster;
 }
 
-/** Prépare (ou relit) les instructions de paiement d'une commande Solana. */
 export async function prepareSolanaPayment(orderId: string, buyerId: string): Promise<ExpectedPayment> {
   if (!solanaConfigured()) throw new BillingError("solana_not_configured", 503);
   const order = await db.order.findUnique({ where: { id: orderId }, include: { creator: true } });
@@ -101,15 +90,12 @@ export async function prepareSolanaPayment(orderId: string, buyerId: string): Pr
   return expected;
 }
 
-/* ─── Vérification on-chain (fonction pure, testée) ────────────────── */
-
 export type VerifyResult = { ok: true; fee: bigint } | { ok: false; reason: string };
 
 function keyList(tx: ParsedTransactionWithMeta): string[] {
   return tx.transaction.message.accountKeys.map((k) => k.pubkey.toBase58());
 }
 
-/** Vérifie qu'une transaction finalisée satisfait exactement le paiement attendu. */
 export function verifyPaymentTransaction(tx: ParsedTransactionWithMeta | null, expected: ExpectedPayment): VerifyResult {
   if (!tx || !tx.meta) return { ok: false, reason: "transaction_not_found" };
   if (tx.meta.err) return { ok: false, reason: "transaction_failed" };
@@ -153,11 +139,6 @@ const liveDeps: SolanaDeps = {
       .map((s) => s.signature),
 };
 
-/**
- * Confirme le paiement d'une commande à partir d'une signature. Tant que la
- * transaction n'est pas finalisée, la réponse est « confirming » : l'accès
- * n'est JAMAIS accordé avant confirmation effective.
- */
 export async function confirmSolanaPayment(orderId: string, signature: string, deps: SolanaDeps = liveDeps): Promise<ConfirmOutcome> {
   const order = await db.order.findUnique({ where: { id: orderId } });
   if (!order || order.provider !== "SOLANA") throw new BillingError("order_not_found", 404);
@@ -176,12 +157,10 @@ export async function confirmSolanaPayment(orderId: string, signature: string, d
   const check = verifyPaymentTransaction(finalized, expected);
   if (!check.ok) return { status: "invalid", reason: check.reason };
 
-  // Les frais réseau sont payés en SOL par l'acheteur en plus du prix : rien n'est retenu au créateur.
   await fulfillOrder(orderId, { providerRef: signature, networkFee: 0n, paidAt: finalized.blockTime ? new Date(finalized.blockTime * 1000) : new Date() });
   return { status: "paid", orderId };
 }
 
-/** Rattrapage (worker) : retrouve les paiements par leur clé de référence si le client a fermé la page. */
 export async function reconcilePendingSolanaOrders(deps: SolanaDeps = liveDeps): Promise<number> {
   if (!solanaConfigured()) return 0;
   const pending = await db.order.findMany({
@@ -201,7 +180,6 @@ export async function reconcilePendingSolanaOrders(deps: SolanaDeps = liveDeps):
   return paid;
 }
 
-/** Vérifie une commande précise par sa clé de référence (paiement par QR : l'app interroge jusqu'à la finalisation). */
 export async function reconcileOrder(orderId: string, deps: SolanaDeps = liveDeps): Promise<ConfirmOutcome | null> {
   const order = await db.order.findUnique({ where: { id: orderId } });
   if (!order || order.provider !== "SOLANA" || !order.solanaReference) return null;
@@ -214,8 +192,6 @@ export async function reconcileOrder(orderId: string, deps: SolanaDeps = liveDep
   }
   return last;
 }
-
-/* ─── Liaison de wallet (preuve de propriété par signature) ─────────── */
 
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 

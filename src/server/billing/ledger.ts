@@ -2,16 +2,6 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type LedgerAccountType, type LedgerTxKind, type PrismaClient } from "@prisma/client";
 import { db } from "../db";
 
-/**
- * Registre comptable en partie double.
- *
- * Règles garanties ici (et testées) :
- *  - chaque transaction est équilibrée : Σ débits = Σ crédits, par devise ;
- *  - une clé d'idempotence = une seule écriture : rejouer une opération
- *    (webhook reçu deux fois, double clic…) ne crédite jamais deux fois ;
- *  - les soldes des comptes sont mis à jour dans la même transaction SQL.
- */
-
 export type Tx = Prisma.TransactionClient | PrismaClient;
 
 export interface PostingLine {
@@ -28,18 +18,13 @@ export interface AccountRef {
   ownerId?: string;
 }
 
-/* ─── Plan comptable ─────────────────────────────────────────────── */
-
 export const accounts = {
-  /** Fonds reçus on-chain (trésorerie), ou gratuits.*/
   clearing: (provider: string, currency: string): AccountRef => ({
     code: `clearing:${provider.toLowerCase()}:${currency}`, type: "ASSET", currency,
   }),
-  /** Ce que la plateforme doit au créateur. */
   creatorPayable: (creatorId: string, currency: string): AccountRef => ({
     code: `creator:${creatorId}:payable:${currency}`, type: "LIABILITY", currency, ownerType: "creator", ownerId: creatorId,
   }),
-  /** Ce que la plateforme doit à un affilié. */
   affiliatePayable: (userId: string, currency: string): AccountRef => ({
     code: `affiliate:${userId}:payable:${currency}`, type: "LIABILITY", currency, ownerType: "user", ownerId: userId,
   }),
@@ -49,14 +34,12 @@ export const accounts = {
   platformInfraRevenue: (currency: string): AccountRef => ({
     code: `platform:infra:${currency}`, type: "REVENUE", currency,
   }),
-  /** Frais de paiement et de réseau refacturés au créateur (produit qui compense la charge). */
   feeRecovery: (currency: string): AccountRef => ({
     code: `platform:fee_recovery:${currency}`, type: "REVENUE", currency,
   }),
   paymentFees: (currency: string): AccountRef => ({
     code: `expense:payment_fees:${currency}`, type: "EXPENSE", currency,
   }),
-  /** Sortie de trésorerie (versement effectué hors plateforme : virement, transaction on-chain). */
   payoutsSent: (method: string, currency: string): AccountRef => ({
     code: `cash:payouts:${method.toLowerCase()}:${currency}`, type: "ASSET", currency,
   }),
@@ -78,11 +61,6 @@ export function assertBalanced(lines: PostingLine[]): void {
   }
 }
 
-/**
- * Passe une écriture. À appeler dans une transaction Prisma (`tx`) pour être
- * atomique avec le fait métier. Renvoie `false` si la clé existe déjà
- * (écriture déjà passée : rien n'est refait).
- */
 export async function post(
   tx: Tx,
   input: { idempotencyKey: string; kind: LedgerTxKind; orderId?: string; description: string; metadata?: Prisma.InputJsonValue; lines: PostingLine[] },
@@ -105,8 +83,6 @@ export async function post(
     const a = line.account;
     const increases = (line.direction === "DEBIT") === debitNormal(a.type);
     const delta = increases ? line.amount : -line.amount;
-    // Création du compte et mise à jour du solde en UNE instruction atomique :
-    // deux ventes simultanées ne peuvent ni dupliquer le compte ni perdre une mise à jour.
     const [acc] = await tx.$queryRaw<{ id: string }[]>`
       INSERT INTO "LedgerAccount" ("id", "code", "type", "currency", "ownerType", "ownerId", "balance", "createdAt")
       VALUES (${randomUUID()}, ${a.code}, ${a.type}::"LedgerAccountType", ${a.currency}, ${a.ownerType ?? null}, ${a.ownerId ?? null}, ${delta}, now())
@@ -119,7 +95,6 @@ export async function post(
   return true;
 }
 
-/** Contre-passe une écriture (remboursement) : mêmes lignes, sens inversés. */
 export async function reverse(tx: Tx, originalKey: string, newKey: string, kind: LedgerTxKind, description: string) {
   const original = await tx.ledgerTransaction.findUnique({
     where: { idempotencyKey: originalKey },
@@ -151,7 +126,6 @@ export async function balancesFor(ownerType: string, ownerId: string, client: Tx
   return rows.map((r) => ({ code: r.code, currency: r.currency, balance: r.balance }));
 }
 
-/** Contrôle global : la somme signée de toutes les écritures est nulle pour chaque devise. */
 export async function trialBalance(client: Tx = db) {
   const rows = await client.$queryRaw<{ currency: string; debits: bigint; credits: bigint }[]>`
     SELECT currency,

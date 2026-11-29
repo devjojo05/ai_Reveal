@@ -1,21 +1,12 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from "node:crypto";
 
-/**
- * Signatures de la plateforme (ed25519) : manifestes de paquets validés et licences.
- * L'app de bureau embarque la clé publique et refuse tout paquet ou licence non signé.
- * Chaque type de document a son préfixe : une signature de licence ne vaut jamais comme
- * signature de paquet, et inversement.
- */
-
 const DOMAIN = {
   package: "aimarket-package-v1\n",
   licence: "aimarket-licence-v1\n",
-  /** Annonce d'une nouvelle version de l'app de bureau (version, fichier, taille, empreinte). */
   update: "aimarket-update-v1\n",
 } as const;
 export type SignedKind = keyof typeof DOMAIN;
 
-/** JSON canonique : clés triées, sans espaces ; bigint en chaîne ; valeurs undefined omises. */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value === "number" || typeof value === "boolean") return JSON.stringify(value);
   if (typeof value === "bigint") return JSON.stringify(value.toString());
@@ -53,23 +44,17 @@ export function loadPublicKey(spkiBase64: string): KeyObject {
 
 export const publicKeyOf = (privateKey: KeyObject) => createPublicKey(privateKey).export({ format: "der", type: "spki" }).toString("base64");
 
-/** Identifiant d'une clé publique (8 caractères hexadécimaux de l'empreinte de sa forme SPKI). */
 export function keyId(publicKey: KeyObject | string): string {
   const der = typeof publicKey === "string" ? Buffer.from(publicKey, "base64") : publicKey.export({ format: "der", type: "spki" });
   return createHash("sha256").update(der).digest("hex").slice(0, 8);
 }
 
-/**
- * Signature « <id de clé>.<signature> » : l'app sait quelle clé de confiance utiliser, ce qui permet
- * de changer la clé de la plateforme sans casser les apps installées (elles embarquent la suivante).
- */
 export function signDocument(kind: SignedKind, doc: unknown, privateKey: KeyObject): { payload: string; signature: string } {
   const payload = canonicalJson(doc);
   const raw = sign(null, Buffer.from(DOMAIN[kind] + payload, "utf8"), privateKey).toString("base64url");
   return { payload, signature: `${keyId(createPublicKey(privateKey))}.${raw}` };
 }
 
-/** Vérifie avec l'une des clés de confiance (signatures historiques sans identifiant comprises). */
 export function verifyDocument(kind: SignedKind, payload: string, signature: string, trusted: KeyObject | string | (KeyObject | string)[]): boolean {
   const keys = (Array.isArray(trusted) ? trusted : [trusted]).filter(Boolean);
   const dot = signature.indexOf(".");
@@ -81,13 +66,10 @@ export function verifyDocument(kind: SignedKind, payload: string, signature: str
       if (kid && keyId(key) !== kid) continue;
       if (verify(null, Buffer.from(DOMAIN[kind] + payload, "utf8"), key, Buffer.from(raw, "base64url"))) return true;
     } catch {
-      /* clé suivante */
     }
   }
   return false;
 }
-
-/* ─── Documents signés ─────────────────────────────────────────────── */
 
 export interface SignedPackageFile {
   id: string;
@@ -102,7 +84,6 @@ export interface SignedPackageFile {
   url: string | null;
 }
 
-/** Ce que la plateforme garantit après validation : contenu exact, moteur, permissions. */
 export interface PackageManifest {
   v: 1;
   packageId: string;
@@ -113,7 +94,6 @@ export interface PackageManifest {
   runtime: "LLAMA_CPP" | "WEB";
   config: Record<string, unknown>;
   files: SignedPackageFile[];
-  /** Variantes d'un modèle (plusieurs GGUF) et ressources mesurées par la vérification : l'app choisit selon le PC. */
   variants?: ManifestVariant[];
   approvedAt: string;
 }
@@ -134,7 +114,6 @@ export interface Licence {
   deviceId: string;
   packageId: string;
   productId: string;
-  /** Au-delà, l'app doit renouveler la licence en ligne (achat remboursé, abonnement échu…). */
   validUntil: string;
   issuedAt: string;
 }

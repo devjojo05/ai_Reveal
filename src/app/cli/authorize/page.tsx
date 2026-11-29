@@ -10,16 +10,11 @@ import { CliDecision } from "./decision";
 export const metadata = { title: "CLI" };
 export const dynamic = "force-dynamic";
 
-/**
- * /cli/authorize?code=XXXX-XXXX — l'utilisateur, connecté par son wallet,
- * autorise (ou refuse) le terminal qui a lancé « aimarket login ».
- */
 export default async function CliAuthorizePage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const { code: rawCode } = await searchParams;
   const code = typeof rawCode === "string" ? normalizeUserCode(rawCode).slice(0, 9) : "";
   const here = code ? `/cli/authorize?code=${encodeURIComponent(code)}` : "/cli/authorize";
   await requireUser(here);
-  // Autoriser un appareil crée une clé d'accès : signature récente du wallet exigée.
   const elevated = (await getCurrentSession())?.session.elevated ?? false;
   const { t, locale } = await getDictionary();
   const C = t.cli;

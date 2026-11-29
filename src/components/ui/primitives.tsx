@@ -3,8 +3,6 @@ import type { ComponentProps } from "react";
 import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/* ─── Card ─────────────────────────────────────────────── */
-
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("rounded-lg border bg-card text-card-foreground", className)} {...props} />;
 }
@@ -20,8 +18,6 @@ export function CardDescription({ className, ...props }: ComponentProps<"p">) {
 export function CardContent({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("p-6", className)} {...props} />;
 }
-
-/* ─── Formulaires ──────────────────────────────────────── */
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return (
@@ -67,12 +63,9 @@ export function Field({
   );
 }
 
-/* ─── Badge ────────────────────────────────────────────── */
-
 const badgeVariants = cva("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium", {
   variants: {
     variant: {
-      /* Noir et blanc : l'état se lit au style du badge (plein, contour, pointillé, épais). */
       default: "border-transparent bg-muted text-foreground",
       primary: "border-foreground bg-foreground text-background",
       success: "border-foreground bg-foreground text-background",
@@ -88,8 +81,6 @@ const badgeVariants = cva("inline-flex items-center gap-1 rounded-full border px
 export function Badge({ className, variant, ...props }: ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
   return <span className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
-
-/* ─── Alert ────────────────────────────────────────────── */
 
 const alertIcons = { info: Info, success: CheckCircle2, warning: AlertTriangle, danger: XCircle };
 const alertTone = {
@@ -117,8 +108,6 @@ export function Alert({
     </div>
   );
 }
-
-/* ─── Divers ───────────────────────────────────────────── */
 
 export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   return <kbd className={cn("rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]", className)} {...props} />;

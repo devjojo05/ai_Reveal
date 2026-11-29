@@ -11,7 +11,6 @@ import { api, errorMessage } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/primitives";
 
-/** Connexion du wallet, soldes réels lus sur la blockchain, liaison au compte par signature. */
 export function WalletPanel({ usdcMint, linked }: { usdcMint: string; linked: string[] }) {
   const { t } = useI18n();
   const D = t.dash;

@@ -9,8 +9,6 @@ export class AccountError extends Error {
   }
 }
 
-/* ─── Sessions ─────────────────────────────────────────────────────── */
-
 export async function listSessions(userId: string) {
   return db.session.findMany({
     where: { userId, revokedAt: null, expiresAt: { gt: new Date() }, mfaPending: false },
@@ -24,11 +22,8 @@ export async function revokeSessionById(userId: string, sessionId: string) {
   return count === 1;
 }
 
-/* ─── RGPD : export et suppression ─────────────────────────────────── */
-
 const replacer = (_k: string, v: unknown) => (typeof v === "bigint" ? v.toString() : v);
 
-/** Export de toutes les données personnelles (droit d'accès et de portabilité). */
 export async function exportUserData(userId: string) {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
@@ -46,14 +41,8 @@ export async function exportUserData(userId: string) {
   return JSON.stringify({ exportedAt: new Date().toISOString(), platform: brand.name, user: safeUser, usage }, replacer, 2);
 }
 
-/** Phrase à recopier pour confirmer la suppression (protection contre le clic accidentel). */
 export const DELETE_CONFIRMATION = { fr: "SUPPRIMER", en: "DELETE" } as const;
 
-/**
- * Suppression du compte (droit à l'effacement). Les données personnelles et
- * les wallets liés sont effacés ; les pièces comptables (commandes, factures,
- * registre) sont conservées anonymisées, au titre des obligations légales.
- */
 export async function deleteAccount(userId: string, confirmation: string) {
   if (confirmation !== DELETE_CONFIRMATION.fr && confirmation !== DELETE_CONFIRMATION.en) throw new AccountError("confirmation_invalid");
   const user = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { creator: true } });

@@ -2,17 +2,8 @@ import type { Role } from "@prisma/client";
 import { db } from "../db";
 import { generateToken, hashToken } from "../crypto/tokens";
 
-/**
- * En production, préfixe __Host- : cookie uniquement en https, sans domaine, pour tout le site —
- * un sous-domaine ou un réseau intermédiaire ne peut ni le poser ni l'écraser.
- */
 export const SESSION_COOKIE = process.env.NODE_ENV === "production" ? "__Host-aim_session" : "aim_session";
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-/**
- * Actions sensibles (administration, nouvelle clé API, liaison d'un wallet, wallet de réception,
- * suppression du compte…) : permises seulement dans les 15 minutes qui suivent une signature du
- * wallet. Une session volée ne suffit donc pas à prendre le contrôle durable d'un compte.
- */
 export const ELEVATION_MS = 15 * 60 * 1000;
 const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -37,14 +28,9 @@ export async function createSession(userId: string, userAgent?: string | null, m
 
 export interface SessionInfo {
   id: string;
-  /** true tant que la dernière signature du wallet date de moins de 15 minutes. */
   elevated: boolean;
 }
 
-/**
- * Retourne l'utilisateur de la session, ou null si la session est invalide,
- * expirée, révoquée, ou si le compte est suspendu.
- */
 export async function validateSessionToken(token: string | undefined | null): Promise<SessionUser | null> {
   return (await validateSession(token))?.user ?? null;
 }
@@ -55,7 +41,6 @@ export async function validateSession(token: string | undefined | null): Promise
     where: { tokenHash: hashToken(token) },
     include: { user: { include: { roles: true, wallets: { orderBy: { createdAt: "asc" }, take: 1 } } } },
   });
-  // Une session dont le second facteur n'est pas validé ne donne accès à rien.
   if (!session || session.revokedAt || session.mfaPending || session.expiresAt <= new Date()) return null;
   const { user } = session;
   if (user.status !== "ACTIVE") return null;

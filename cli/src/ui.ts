@@ -1,7 +1,3 @@
-/**
- * Sortie du terminal : noir et blanc, sobre. Gras et atténué seulement si le
- * terminal le permet (désactivable avec NO_COLOR).
- */
 const ansi = process.stdout.isTTY && !process.env.NO_COLOR;
 const wrap = (code: string, end: string) => (s: string) => (ansi ? `\x1b[${code}m${s}\x1b[${end}m` : s);
 
@@ -30,7 +26,6 @@ export function title(s: string) {
   line(bold(s));
 }
 
-/** Tableau à colonnes alignées. */
 export function table(head: string[], rows: (string | number | null | undefined)[][]) {
   const cells = [head, ...rows.map((r) => r.map((c) => (c == null ? "—" : String(c))))];
   const widths = head.map((_, i) => Math.max(...cells.map((r) => (r[i] ?? "").length)));

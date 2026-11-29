@@ -7,25 +7,13 @@ import { emitEvent } from "../developers/events";
 import type { CheckResult } from "../packages/checks";
 import { aiPolicyReview, heuristicPolicy, listingTexts } from "./policy";
 
-/**
- * Vérification automatique d'une fiche soumise (PENDING_REVIEW), à la place de la validation manuelle :
- *  - IA locale : publiée dès que sa version est validée et signée (les contrôles du paquet ont déjà
- *    relu les prompts) ; refusée si sa seule version a été refusée ;
- *  - IA exécutée par la plateforme : un vrai appel de test du connecteur doit réussir.
- *  - dans les deux cas : règles de contenu, et relecture par Claude si elle est configurée.
- * Tout réussi → publiée (badge orange). Échec → refusée avec les raisons. Contrôle impossible sur ce
- * serveur → reste en attente, visible des administrateurs.
- */
-
 export interface ProductReviewOptions {
   aiClient?: Pick<Anthropic, "beta">;
-  /** Tests : essai du connecteur remplaçable. */
   connectorTest?: (productId: string, userId: string) => Promise<CheckResult>;
 }
 
 const TEST_MESSAGE = "Bonjour, ceci est un test automatique de la plateforme. Réponds en une phrase.";
 
-/** Essai réel du connecteur, au nom du créateur (mode test : non facturé à un acheteur, limité par jour). */
 async function connectorSmokeTest(productId: string, userId: string): Promise<CheckResult> {
   const { runProduct, RunError } = await import("../ai/run");
   try {
@@ -57,7 +45,6 @@ export async function autoReviewProduct(productId: string, opts: ProductReviewOp
   if (product.delivery === "LOCAL") {
     const latest = product.packages[0];
     if (!product.activeVersionId) {
-      // Pas encore de version validée : on attend la fin des contrôles du paquet, ou on refuse avec sa raison.
       if (latest?.status !== "CHECK_FAILED") return null;
       checks.push({ name: "package", status: "failed", detail: `version ${latest.version.version} refusée par la vérification automatique : ${latest.reviewNote?.replace(/^Refusé par la vérification automatique — /, "") ?? "voir les contrôles du paquet"}` });
     } else checks.push({ name: "package", status: "ok", detail: "version validée et signée" });
@@ -65,7 +52,6 @@ export async function autoReviewProduct(productId: string, opts: ProductReviewOp
     checks.push(await (opts.connectorTest ?? connectorSmokeTest)(productId, product.creator.userId));
   }
 
-  // IA exécutée par la plateforme : le prompt système de la version active est relu avec la fiche.
   const texts = listingTexts(product, product.delivery === "REMOTE" ? ((product.activeVersion?.config ?? {}) as Record<string, unknown>) : undefined);
   checks.push(heuristicPolicy(texts));
   const aiPolicy = await getSetting("review.ai_policy");
@@ -85,7 +71,6 @@ export async function autoReviewProduct(productId: string, opts: ProductReviewOp
   } else {
     Object.assign(data, { status: "PUBLISHED", publishedAt: product.publishedAt ?? new Date(), rejectionReason: null });
   }
-  // Seule une fiche encore en attente change d'état (un administrateur a pu trancher entre-temps).
   const { count } = await db.product.updateMany({ where: { id: productId, status: "PENDING_REVIEW" }, data: data as Prisma.ProductUpdateManyMutationInput });
   if (count !== 1) return null;
   await audit({ action: `review.product_${decision}`, targetType: "product", targetId: productId, metadata: { failed: failed.map((c) => c.name), held: held.map((c) => c.name) } });
@@ -95,7 +80,6 @@ export async function autoReviewProduct(productId: string, opts: ProductReviewOp
   return decision;
 }
 
-/** Worker : fiches soumises dont la décision automatique n'a pas encore eu lieu (reprise après interruption). */
 export async function runPendingProductReviews(): Promise<number> {
   if (!(await getSetting("review.auto"))) return 0;
   const pending = await db.product.findMany({

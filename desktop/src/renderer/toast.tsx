@@ -2,8 +2,6 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { CheckCircle2, Info, TriangleAlert, X } from "lucide-react";
 import { t as tr } from "./i18n";
 
-/** Notifications discrètes (bas de l'écran), noir et blanc, fermées automatiquement. */
-
 type Tone = "info" | "success" | "warning";
 interface Toast { id: number; tone: Tone; text: string }
 

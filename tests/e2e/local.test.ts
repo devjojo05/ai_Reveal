@@ -1,13 +1,3 @@
-/**
- * IA locale de bout en bout, sur le vrai serveur et avec le vrai binaire de la CLI :
- *   le développeur publie un modèle GGUF (chiffré sur son poste, envoyé en plusieurs morceaux)
- *   → vérification automatique (modèle réellement chargé et testé par llama.cpp) → signature et
- *     publication sans intervention humaine (badge orange) → vérification manuelle facultative (vert)
- *   → un acheteur obtient l'offre, enregistre son appareil, reçoit la clé chiffrée pour lui seul,
- *     télécharge le fichier et le déchiffre : exactement ce que fera l'app de bureau.
- *
- *   npm run build && ALLOW_PRIVATE_URLS=true npm start   puis   npm run test:e2e
- */
 import "dotenv/config";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -34,7 +24,6 @@ let buyerKey = "";
 let model: Buffer;
 const ctx: { productId?: string; slug?: string; packageId?: string } = {};
 
-/** Clé API par la connexion « appareil » (approuvée avec la session wallet), comme l'app et la CLI. */
 async function deviceKey(c: Client) {
   const start = await c.call("/api/v1/cli/device", { body: { clientName: "test e2e" }, auth: false });
   const approve = await c.call("/api/v1/cli/device/approve", { body: { userCode: start.json.data.userCode, approve: true } });
@@ -64,7 +53,6 @@ const api = async (c: Client, key: string, p: string, body?: unknown) => {
 beforeAll(async () => {
   project = await mkdtemp(path.join(os.tmpdir(), "aim-local-"));
   home = await mkdtemp(path.join(os.tmpdir(), "aim-lhome-"));
-  // Vrai petit modèle (chargé et exécuté par le serveur), complété à 18 Mo pour un envoi en deux morceaux.
   model = Buffer.concat([buildTinyModel({ name: "Mini e2e" }), randomBytes(18 * 1024 * 1024)]);
   await writeFile(path.join(project, "model.gguf"), model);
   await writeFile(path.join(project, "README.md"), "Un petit modèle de test exécuté entièrement sur le PC de l'acheteur.");
@@ -123,7 +111,6 @@ describe("IA locale de bout en bout", () => {
     expect(pkg.status).toBe("APPROVED");
     expect(pkg.reviewedById).toBeNull();
     expect(pkg.files[0]!.uploadedBytes).toBe(pkg.files[0]!.encryptedSize);
-    // Le serveur ne reçoit jamais le modèle en clair.
     const { storagePath } = await import("../../src/server/packages/common");
     const stored = await readFile(storagePath(pkg.files[0]!.storageKey!));
     expect(stored.subarray(0, 8).toString()).toBe("AIMENC01");
@@ -154,7 +141,6 @@ describe("IA locale de bout en bout", () => {
     expect(versions.out).toContain("orange (auto)");
     expect(versions.out).toContain("automatique");
 
-    // Vérification manuelle : réservée à l'administration, avec une session (jamais par clé API).
     expect((await api(dev, devKey, `/api/v1/admin/versions/${product.activeVersionId}`, { verified: true })).status).toBe(403);
     const userId = (await db.walletLink.findUniqueOrThrow({ where: { address: dev.wallet.address } })).userId;
     await db.userRole.create({ data: { userId, role: "ADMIN" } });
@@ -202,7 +188,6 @@ describe("IA locale de bout en bout", () => {
     await decryptFile(path.join(home, "dl.aimenc"), path.join(home, "model.gguf"), contentKey, { expectedSha256Plain: file.sha256Plain });
     expect((await readFile(path.join(home, "model.gguf"))).equals(model)).toBe(true);
 
-    // Reprise d'un téléchargement interrompu.
     const part = await fetch(`${BASE}/api/v1/library/files/${file.id}`, { headers: { authorization: `Bearer ${buyerKey}`, range: "bytes=1000-1999" } });
     expect(part.status).toBe(206);
     expect(Buffer.from(await part.arrayBuffer()).equals(encrypted.subarray(1000, 2000))).toBe(true);

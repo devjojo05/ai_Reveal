@@ -6,11 +6,6 @@ import { Button, Card, PageTitle } from "../ui";
 import { useToast } from "../toast";
 import { t } from "../i18n";
 
-/**
- * Guide pas à pas : trouver un modèle, l'essayer en privé, le publier (app ou ligne de commande),
- * comprendre la vérification automatique et corriger un refus. Adapté à la carte graphique du PC.
- */
-
 const SECTIONS = (): [string, string][] => [
   ["facons", t("Les trois façons d'ajouter une IA", "Three ways to add an AI")],
   ["trouver", t("1. Trouver un modèle", "1. Find a model")],
@@ -24,7 +19,6 @@ const SECTIONS = (): [string, string][] => [
   ["faq", t("Questions fréquentes", "FAQ")],
 ];
 
-/** Tailles approximatives d'un modèle GGUF selon sa taille et sa quantification (Go, contexte 4 096 compris). */
 const SIZES: { model: string; q: string; gb: number }[] = [
   { model: "1 – 3 B (Qwen2.5 1.5B, Llama 3.2 3B)", q: "Q4_K_M", gb: 2.5 },
   { model: "7 – 8 B (Mistral 7B, Llama 3.1 8B, Qwen2.5 7B)", q: "Q4_K_M", gb: 5.5 },

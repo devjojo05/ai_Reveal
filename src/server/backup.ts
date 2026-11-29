@@ -9,21 +9,12 @@ import { Readable } from "node:stream";
 import { db } from "./db";
 import { decryptFile, encryptFile } from "@/lib/packages/format";
 
-/**
- * Sauvegardes logiques de la base, sans outil externe (fonctionne avec le PostgreSQL embarqué
- * comme avec un PostgreSQL de production) : chaque ligne de chaque table est exportée en JSON
- * (to_jsonb), compressée, puis CHIFFRÉE (AES-256-GCM, clé dérivée d'ENCRYPTION_KEY) — une sauvegarde
- * contient des données personnelles et ne doit pas être lisible si elle est copiée ailleurs.
- * La restauration recharge toutes les tables dans une seule transaction, après avoir vérifié que
- * le schéma (liste des migrations) est identique.
- */
-
 export const BACKUP_EXT = ".aimbak";
 const KEEP = 14;
 
 export function backupDir(): string {
   const custom = process.env.BACKUP_DIR;
-  return custom ? path.resolve(/*turbopackIgnore: true*/ custom) : path.join(/*turbopackIgnore: true*/ process.cwd(), ".data", "backups");
+  return custom ? path.resolve( custom) : path.join( process.cwd(), ".data", "backups");
 }
 
 function backupKey(): Buffer {
@@ -47,7 +38,6 @@ const quote = (t: string) => {
   return `"${t}"`;
 };
 
-/** Crée une sauvegarde chiffrée ; renvoie son chemin, sa taille et le nombre de lignes. */
 export async function createBackup(dir = backupDir()) {
   await mkdir(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -60,7 +50,6 @@ export async function createBackup(dir = backupDir()) {
   async function* lines() {
     yield `${JSON.stringify({ header })}\n`;
     for (const t of list) {
-      // Par lots de 1000 (ordre physique stable pendant la lecture).
       for (let offset = 0; ; offset += 1000) {
         const batch = await db.$queryRawUnsafe<{ r: unknown }[]>(`SELECT to_jsonb(x) AS r FROM ${quote(t)} x ORDER BY ctid LIMIT 1000 OFFSET ${offset}`);
         for (const b of batch) {
@@ -80,7 +69,6 @@ export async function createBackup(dir = backupDir()) {
   return { file: out, size: (await stat(out)).size, rows: rowsCount, tables: list.length };
 }
 
-/** Garde les KEEP sauvegardes les plus récentes. */
 export async function pruneBackups(dir = backupDir(), keep = KEEP) {
   const files = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith(BACKUP_EXT)).sort();
   const old = files.slice(0, Math.max(0, files.length - keep));
@@ -88,7 +76,6 @@ export async function pruneBackups(dir = backupDir(), keep = KEEP) {
   return old.length;
 }
 
-/** Worker : une sauvegarde par jour au plus (désactivable : BACKUPS_ENABLED=false). */
 export async function dailyBackup(): Promise<number> {
   if (process.env.BACKUPS_ENABLED === "false") return 0;
   const dir = backupDir();
@@ -103,10 +90,6 @@ export async function dailyBackup(): Promise<number> {
   return 1;
 }
 
-/**
- * Restaure une sauvegarde : TOUTES les données actuelles sont remplacées, dans une seule transaction
- * (rien n'est modifié en cas d'erreur). Refusé si le schéma de la base diffère de celui de la sauvegarde.
- */
 export async function restoreBackup(file: string) {
   const plain = `${file}.restore.gz`;
   await decryptFile(file, plain, backupKey());
@@ -133,7 +116,6 @@ export async function restoreBackup(file: string) {
     let restored = 0;
     await db.$transaction(
       async (tx) => {
-        // Contraintes de clés étrangères suspendues le temps du rechargement (rôle de réplication).
         await tx.$executeRawUnsafe("SET LOCAL session_replication_role = replica");
         await tx.$executeRawUnsafe(`TRUNCATE ${list.map(quote).join(", ")}`);
         for (const [t, rows] of byTable) {

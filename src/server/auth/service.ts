@@ -13,17 +13,6 @@ import { createSession } from "./sessions";
 import { attachReferral } from "../affiliate/affiliate";
 import { isValidAddress, verifyWalletSignature } from "../payments/solana";
 
-/**
- * Authentification par wallet Solana (« Sign-In With Solana »).
- *
- * Il n'y a ni mot de passe ni compte tiers : le compte EST l'adresse du wallet.
- *  1. le serveur émet un message unique (nonce, domaine, date), valable 5 minutes ;
- *  2. le wallet le signe (aucune transaction, aucun frais) ;
- *  3. le serveur vérifie la signature ed25519, consomme le nonce (usage unique)
- *     puis ouvre une session. Le compte est créé à la première connexion.
- * L'e-mail est facultatif et ne sert qu'aux reçus et rappels.
- */
-
 export type AuthErrorCode =
   | "validation"
   | "email_taken"
@@ -49,10 +38,8 @@ const EMAIL_VERIFY_TTL_MS = 48 * 60 * 60 * 1000;
 const NONCE_TTL_MS = 5 * 60 * 1000;
 
 export interface RequestContext {
-  /** Identifiant réseau du client (IP hachée) pour la limitation de débit. */
   clientKey: string;
   userAgent?: string | null;
-  /** Code de parrainage lu dans le cookie d'affiliation, s'il existe. */
   referralCode?: string | null;
   locale?: "fr" | "en";
 }
@@ -63,8 +50,6 @@ async function limitOrThrow(key: string, limit: number, windowMs: number) {
 }
 
 export const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-
-/* ─── Connexion par wallet ─────────────────────────────────────────── */
 
 export function signInMessage(address: string, nonce: string, issuedAt: string): string {
   const url = new URL(env().APP_URL);
@@ -80,7 +65,6 @@ export function signInMessage(address: string, nonce: string, issuedAt: string):
   ].join("\n");
 }
 
-/** Étape 1 : message à signer pour une adresse. */
 export async function walletChallenge(rawAddress: unknown, ctx: RequestContext) {
   await limitOrThrow(`wallet-challenge:${ctx.clientKey}`, 30, 10 * 60_000);
   const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
@@ -93,7 +77,6 @@ export async function walletChallenge(rawAddress: unknown, ctx: RequestContext) 
   return { nonce, message };
 }
 
-/** Étape 2 : vérifie la signature et ouvre la session (crée le compte au premier passage). */
 export async function walletSignIn(raw: { address?: unknown; nonce?: unknown; signature?: unknown }, ctx: RequestContext) {
   await limitOrThrow(`wallet-signin:${ctx.clientKey}`, 30, 10 * 60_000);
   const address = typeof raw.address === "string" ? raw.address.trim() : "";
@@ -102,7 +85,6 @@ export async function walletSignIn(raw: { address?: unknown; nonce?: unknown; si
   if (!isValidAddress(address)) throw new AuthError("wallet_invalid");
   if (!nonce || nonce.length > 100 || !signature || signature.length > 200) throw new AuthError("nonce_invalid");
 
-  // Nonce à usage unique, consommé atomiquement : une signature ne peut pas être rejouée.
   const tokenHash = hashToken(nonce);
   const { count } = await db.authToken.updateMany({
     where: { tokenHash, purpose: "WALLET_NONCE", userId: null, usedAt: null, expiresAt: { gt: new Date() } },
@@ -136,7 +118,6 @@ export async function walletSignIn(raw: { address?: unknown; nonce?: unknown; si
       userId = user.id;
       created = true;
     } catch (e) {
-      // Deux premières connexions simultanées du même wallet : l'une crée, l'autre retrouve.
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
         userId = (await db.walletLink.findUniqueOrThrow({ where: { address } })).userId;
       } else throw e;
@@ -151,8 +132,6 @@ export async function walletSignIn(raw: { address?: unknown; nonce?: unknown; si
   return { userId, created, session };
 }
 
-/* ─── E-mail facultatif (reçus, rappels) ───────────────────────────── */
-
 async function issueToken(userId: string, purpose: AuthTokenPurpose, ttlMs: number): Promise<string> {
   await db.authToken.updateMany({ where: { userId, purpose, usedAt: null }, data: { usedAt: new Date() } });
   const token = generateToken();
@@ -165,7 +144,6 @@ const verifyEmailText = (locale: string, name: string, link: string) =>
     ? { subject: `Confirm your email for ${brand.name}`, text: `Hello ${name},\n\nConfirm this address to receive your receipts and reminders (link valid 48 hours):\n${link}\n\nIf you did not request this, ignore this email.` }
     : { subject: `Confirmez votre e-mail pour ${brand.name}`, text: `Bonjour ${name},\n\nConfirmez cette adresse pour recevoir vos reçus et rappels (lien valable 48 heures) :\n${link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.` };
 
-/** Ajoute ou remplace l'e-mail du compte ; il reste « non vérifié » jusqu'au clic sur le lien. */
 export async function setEmail(userId: string, raw: unknown) {
   await limitOrThrow(`set-email:${userId}`, 5, 60 * 60_000);
   const parsed = emailSchema.safeParse(raw);

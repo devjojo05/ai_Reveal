@@ -4,11 +4,6 @@ import { rateLimit } from "@/server/rate-limit";
 import { reconcileOrder } from "@/server/payments/solana";
 import { payLinks } from "@/server/payments/pay-link";
 
-/**
- * GET /api/v1/orders/:id — état d'une commande (acheteur uniquement).
- * Commande en attente : le serveur cherche le paiement on-chain par sa clé de référence
- * (paiement par QR ou dans le navigateur) ; l'accès n'est ouvert qu'une fois la transaction finalisée.
- */
 export const GET = authed({ apiKeyScope: "library" }, async ({ user, params }) => {
   const find = () => db.order.findUnique({ where: { id: params.id! }, include: { product: { select: { name: true, slug: true } }, plan: { select: { name: true } }, invoice: { select: { id: true, number: true } } } });
   let order = await find();

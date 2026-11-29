@@ -4,14 +4,12 @@ import { PublicKey } from "@solana/web3.js";
 
 export const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 
-/** Wallet de test : vraie paire ed25519, comme Phantom ou Solflare. */
 export function makeWallet() {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const address = new PublicKey(publicKey.export({ format: "der", type: "spki" }).subarray(-32)).toBase58();
   return { address, sign: (message: string) => bs58.encode(edSign(null, Buffer.from(message, "utf8"), privateKey)) };
 }
 
-/** Client HTTP avec cookie de session, connecté par signature de wallet. */
 export class Client {
   cookie = "";
   wallet = makeWallet();

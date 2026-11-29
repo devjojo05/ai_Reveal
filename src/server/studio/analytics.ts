@@ -8,10 +8,6 @@ export interface Range {
 
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
-/**
- * Statistiques réelles d'un créateur, calculées depuis les commandes et le
- * registre comptable (aucune donnée inventée). Montants par devise.
- */
 export async function creatorAnalytics(creatorId: string, range: Range) {
   const [orders, refunds, ledgerRows, activeSubs, viewers, usage, infra, products, balances, payouts] = await Promise.all([
     db.order.findMany({
@@ -77,7 +73,6 @@ export async function creatorAnalytics(creatorId: string, range: Range) {
     mrr.set(s.plan.currency, (mrr.get(s.plan.currency) ?? 0n) + monthly);
   }
 
-  // Série quotidienne du chiffre d'affaires (devise principale).
   const mainCurrency = revenue.sort((a, b) => b.sales - a.sales)[0]?.currency ?? null;
   const series: { date: string; gross: bigint; sales: number }[] = [];
   for (let d = new Date(Date.UTC(range.from.getUTCFullYear(), range.from.getUTCMonth(), range.from.getUTCDate())); d < range.to; d = new Date(d.getTime() + 86_400_000)) {
@@ -115,7 +110,6 @@ export async function creatorAnalytics(creatorId: string, range: Range) {
   };
 }
 
-/** Clients d'un créateur (gestion clients) : acheteurs, dépenses, dernière commande. */
 export async function creatorCustomers(creatorId: string) {
   const rows = await db.order.groupBy({
     by: ["buyerId", "currency"],

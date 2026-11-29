@@ -1,13 +1,3 @@
-/**
- * Paire de clés de signature de la plateforme (ed25519) : paquets validés et licences.
- *
- *   npm run keys:signing            affiche une nouvelle paire
- *   npm run keys:signing -- --write l'ajoute à .env si aucune clé n'y figure
- *
- * PACKAGE_SIGNING_KEY reste sur le serveur (secret). PACKAGE_SIGNING_PUBLIC_KEY est intégrée à
- * l'app de bureau au moment de sa construction : l'app refuse tout paquet ou licence qu'elle ne
- * peut pas vérifier avec cette clé. Changer de clé oblige à redistribuer l'app.
- */
 import { existsSync, readFileSync, appendFileSync } from "node:fs";
 import path from "node:path";
 import { generateSigningKeyPair } from "../src/lib/packages/signing";

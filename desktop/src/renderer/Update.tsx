@@ -6,7 +6,6 @@ import { t } from "./i18n";
 
 export interface UpdateInfo { version: string; current: string; notes: string; size: number; trusted: boolean }
 
-/** Vérifie au démarrage puis toutes les 6 heures. */
 export function useUpdate() {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const check = useCallback(async () => {
@@ -22,10 +21,6 @@ export function useUpdate() {
   return { info, check };
 }
 
-/**
- * Bandeau « nouvelle version » : notes, taille, mise à jour en un clic (téléchargement vérifié puis
- * installateur), ou « Plus tard » (ce bandeau ne revient qu'à la version suivante).
- */
 export function UpdateBanner({ info }: { info: UpdateInfo | null }) {
   const [hidden, setHidden] = useState(() => localStorage.getItem("update-skip") ?? "");
   const [notes, setNotes] = useState(false);

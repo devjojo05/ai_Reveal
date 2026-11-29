@@ -10,11 +10,6 @@ import { ApiForm } from "@/components/forms/api-form";
 import { Alert, Badge, Field, Input } from "@/components/ui/primitives";
 import { Empty, PageHeader, Section, Select, Stat, StatGrid, Table } from "@/components/ui/kit";
 
-/**
- * Gains du créateur. Les paiements étant en crypto, la part du créateur arrive
- * DIRECTEMENT sur son wallet à chaque vente : il n'y a rien à retirer. Un retrait
- * n'est possible que si un solde positif existe (ajustement, commission d'affiliation…).
- */
 export default async function PayoutsPage() {
   const { creator } = await requireCreatorPage("/studio/payouts");
   const [{ t, locale }, balances, history, receipts] = await Promise.all([

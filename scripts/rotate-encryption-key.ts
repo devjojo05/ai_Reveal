@@ -1,14 +1,3 @@
-/**
- * Rotation de la clé de chiffrement des secrets (ENCRYPTION_KEY).
- *
- *   1. Générez une clé :  node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
- *   2. Dans .env : ENCRYPTION_KEY=<nouvelle clé>, ENCRYPTION_KEY_PREVIOUS=<ancienne clé>
- *   3. npm run keys:rotate          (rechiffre tous les secrets avec la nouvelle clé)
- *   4. Retirez ENCRYPTION_KEY_PREVIOUS une fois la commande terminée sans erreur.
- *
- * Idempotent : un secret déjà chiffré avec la clé actuelle n'est pas modifié. À lancer avec
- * l'application arrêtée, ou pendant une période creuse (chaque ligne est mise à jour seule).
- */
 import "dotenv/config";
 import { db } from "@/server/db";
 import { decryptSecret, encryptSecret, needsReencryption } from "@/server/crypto/secrets";

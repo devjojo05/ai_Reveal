@@ -2,11 +2,6 @@ import { Buffer } from "buffer";
 import { PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 
-/**
- * Transaction de paiement d'une commande, identique côté navigateur (wallet) et côté serveur
- * (Solana Pay, QR mobile) : un virement par bénéficiaire (créateur, plateforme), la clé de
- * référence qui permet de retrouver le paiement on-chain, et un mémo lisible.
- */
 export interface ExpectedPaymentView {
   currency: "SOL" | "USDC";
   mint: string | null;
@@ -35,7 +30,6 @@ export function buildPaymentTransaction(payer: PublicKey, p: ExpectedPaymentView
       tx.add(createAssociatedTokenAccountIdempotentInstruction(payer, dst, to, mint));
       ix = createTransferCheckedInstruction(src, mint, dst, payer, amount, p.decimals);
     }
-    // La clé de référence (non signataire) permet au serveur de retrouver ce paiement on-chain.
     if (i === 0) ix.keys.push({ pubkey: reference, isSigner: false, isWritable: false });
     tx.add(ix);
   });

@@ -1,6 +1,5 @@
 import { appFr } from "./app-fr";
 
-/** Dictionnaire de référence (français). L'anglais doit avoir exactement les mêmes clés. */
 const base = {
   common: {
     login: "Connexion",

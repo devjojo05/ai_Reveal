@@ -4,13 +4,6 @@ import { emitEvent } from "../developers/events";
 import { reverse } from "./ledger";
 import { BillingError } from "./orders";
 
-/**
- * Remboursement intégral d'une commande payée.
- *  Paiements Solana : les fonds ne peuvent pas être repris automatiquement ; l'admin
- *    renvoie le paiement depuis les wallets puis fournit la signature de la
- *    transaction de remboursement (`externalReference`).
- * Effets : droits révoqués, écritures contre-passées, affiliation annulée.
- */
 export async function refundOrder(
   orderId: string,
   actorId: string,

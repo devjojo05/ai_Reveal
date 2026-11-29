@@ -1,9 +1,3 @@
-/**
- * Sortie d'une IA « web » (code JS/WASM), vérifiée avant d'atteindre l'interface : types connus,
- * images et sons uniquement en data: (aucune adresse externe qui servirait de traceur), taille bornée.
- * Partagé par l'app de bureau (exécution) et le serveur (vérification automatique des paquets).
- */
-
 export interface WebRunOutput {
   type: "text" | "image" | "json" | "audio";
   text?: string;
@@ -32,7 +26,6 @@ export function sanitizeWebOutput(out: unknown): WebRunOutput | null {
   return null;
 }
 
-/** Page hôte du bac à sable : charge le module d'entrée, puis relaie les requêtes. Identique sur le bureau et au contrôle. */
 export function webHostHtml(entry: string) {
   return `<!doctype html><html><head><meta charset="utf-8"><title>runtime</title></head><body><script type="module">
 const host = window.aimarketHost;
@@ -59,7 +52,6 @@ host.onRequest(async (req) => {
 </script></body></html>`;
 }
 
-/** Politique de contenu du bac à sable, pour une origine donnée (aimpkg: sur le bureau, 'self' au contrôle). */
 export function webSandboxCsp(self: string) {
   return `default-src ${self}; script-src ${self} 'unsafe-inline' 'wasm-unsafe-eval'; worker-src ${self} blob:; connect-src ${self} data: blob:; img-src ${self} data: blob:; media-src ${self} data: blob:; style-src ${self} 'unsafe-inline'`;
 }

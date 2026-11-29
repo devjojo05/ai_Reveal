@@ -1,11 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/**
- * Badge de vérification d'une IA publiée — seules couleurs de l'interface, toujours accompagnées d'un texte :
- *  - orange : validée par la vérification automatique (pas encore examinée par l'équipe) ;
- *  - vert : vérifiée en plus manuellement par l'équipe.
- */
 export function VerificationBadge({ level, labels, className }: { level: "auto" | "manual" | null | undefined; labels: { auto: string; manual: string }; className?: string }) {
   if (!level) return null;
   const manual = level === "manual";

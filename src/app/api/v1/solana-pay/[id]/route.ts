@@ -8,12 +8,6 @@ import { verifyPayToken } from "@/server/payments/pay-link";
 import { rateLimit } from "@/server/rate-limit";
 import { buildPaymentTransaction } from "@/lib/solana-tx";
 
-/**
- * Solana Pay, « transaction request » : le QR affiché par l'app de bureau contient cette adresse.
- * GET  → libellé et icône affichés par le wallet mobile ;
- * POST { account } → transaction à signer (virements créateur + plateforme, référence, mémo),
- * payée par le wallet qui scanne. Le serveur vérifie ensuite la transaction finalisée par sa référence.
- */
 const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type" };
 
 async function authorizedOrder(req: NextRequest, id: string) {

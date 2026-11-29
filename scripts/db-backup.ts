@@ -1,12 +1,3 @@
-/**
- * Sauvegarde et restauration de la base (chiffrées avec une clé dérivée d'ENCRYPTION_KEY).
- *
- *   npm run db:backup                          crée une sauvegarde dans .data/backups (BACKUP_DIR)
- *   npm run db:restore -- <fichier.aimbak> --yes   REMPLACE toutes les données par celles de la sauvegarde
- *
- * Le worker fait aussi une sauvegarde par jour et garde les 14 dernières (BACKUPS_ENABLED=false pour désactiver).
- * Gardez une copie hors de cette machine, et conservez ENCRYPTION_KEY : sans elle, la sauvegarde est illisible.
- */
 import "dotenv/config";
 import { db } from "@/server/db";
 import { createBackup, pruneBackups, restoreBackup } from "@/server/backup";

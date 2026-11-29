@@ -1,5 +1,3 @@
-// Copie l'installateur construit vers le site (public/download) et écrit sa description (version, taille, SHA-256),
-// affichée par la page /download. L'empreinte permet à l'utilisateur de vérifier le fichier téléchargé.
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { copyFileSync, createReadStream, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -18,12 +16,9 @@ let notes = "";
 try {
   notes = readFileSync(notesFile, "utf8").trim().slice(0, 4000);
 } catch {
-  /* pas de notes de version */
 }
 const info = { version: pkg.version, file, size: statSync(src).size, sha256: hash.digest("hex"), builtAt: new Date().toISOString(), notes };
 
-// Signature par la clé de la plateforme (même format que les paquets) : l'app ne propose une mise à
-// jour que si l'annonce est signée par une clé de confiance qu'elle embarque.
 function readEnv(file) {
   try {
     return Object.fromEntries(readFileSync(file, "utf8").split(/\r?\n/).map((l) => /^([A-Z0-9_]+)=(.*)$/.exec(l.trim())).filter(Boolean).map((m) => [m[1], m[2].replace(/^"|"$/g, "")]));

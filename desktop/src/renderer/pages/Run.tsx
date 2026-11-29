@@ -18,7 +18,6 @@ interface Started {
 
 const PHASES = (): Record<string, string> => ({ licence: t("Vérification de la licence…", "Checking the licence…"), decrypt: t("Déchiffrement du modèle…", "Decrypting the model…"), load: t("Chargement du modèle…", "Loading the model…"), ready: t("Prêt", "Ready") });
 
-/** Exécution locale : conversation (llama.cpp) ou entrée/sortie générique (IA « web » en bac à sable). */
 export function Run({ nav, packageId, title }: { nav: Nav; packageId: string; title: string }) {
   const [session, setSession] = useState<Started | null>(null);
   const [phase, setPhase] = useState<{ phase: string; done?: number; total?: number; message?: string }>({ phase: "licence" });
@@ -79,7 +78,6 @@ export function Run({ nav, packageId, title }: { nav: Nav; packageId: string; ti
   );
 }
 
-/** Modèle personnel (ajouté par l'utilisateur) : même interface, sans licence ni déchiffrement. */
 export function RunPersonal({ nav, id, title }: { nav: Nav; id: string; title: string }) {
   const [session, setSession] = useState<(Omit<Started, "licenceValidUntil">) | null>(null);
   const [error, setError] = useState<string | null>(null);

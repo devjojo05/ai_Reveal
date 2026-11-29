@@ -8,7 +8,6 @@ import { Badge, Card, CardContent } from "@/components/ui/primitives";
 export const metadata = { title: "Dev mailbox", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-/** Boîte de réception de développement : n'existe jamais en production. */
 export default async function DevMailboxPage() {
   if (isProduction()) notFound();
   const [{ t, locale }, messages] = await Promise.all([

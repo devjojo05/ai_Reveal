@@ -9,7 +9,6 @@ export interface ApiErrorBody {
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: ApiErrorBody };
 
-/** Appel JSON vers l'API interne (même origine ; le cookie de session part automatiquement). */
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
   try {
     const res = await fetch(path, {
@@ -26,14 +25,12 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   }
 }
 
-/** Traduit un code d'erreur (ou de validation) en message lisible. */
 export function errorMessage(t: Dictionary, code: string | undefined, retryAfter?: number): string {
   const messages = { ...(t.apiErrors as Record<string, string>), ...(t.errors as Record<string, string>) };
   const msg = (code && messages[code]) || t.errors.generic;
   return format(msg, { minutes: Math.max(1, Math.ceil((retryAfter ?? 60) / 60)) });
 }
 
-/** Erreurs de validation champ par champ, traduites. */
 export function fieldErrors(t: Dictionary, error: ApiErrorBody | undefined): Record<string, string> {
   if (!error?.details) return {};
   return Object.fromEntries(Object.entries(error.details).map(([k, v]) => [k, errorMessage(t, v)]));

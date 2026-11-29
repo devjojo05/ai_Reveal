@@ -2,10 +2,6 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-/**
- * Configuration locale : ~/.aimarket/config.json (une clé API par serveur).
- * Variables prioritaires : AIMARKET_URL, AIMARKET_API_KEY (utile en CI).
- */
 export interface Profile {
   apiKey: string;
   wallet?: string | null;
@@ -37,13 +33,11 @@ export async function loadConfig(): Promise<Config> {
 export async function saveConfig(cfg: Config) {
   await mkdir(configDir(), { recursive: true });
   await writeFile(configFile(), `${JSON.stringify(cfg, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-  // Clé API : lisible par le seul utilisateur (sans effet sous Windows, protégé par le profil).
   await chmod(configFile(), 0o600).catch(() => undefined);
 }
 
 export const normalizeUrl = (u: string) => u.trim().replace(/\/+$/, "");
 
-/** https obligatoire (sauf adresse locale) : la clé API ne doit jamais circuler en clair. */
 export function assertSecureServer(url: string) {
   let u: URL;
   try {

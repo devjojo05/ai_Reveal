@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-/** Lecteur minimal de fichier .env (KEY=valeur, guillemets, commentaires). Sans dépendance. */
 export function parseEnv(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const rawLine of text.split(/\r?\n/)) {
@@ -21,7 +20,6 @@ export function parseEnv(text: string): Record<string, string> {
   return out;
 }
 
-/** Variable d'environnement, ou à défaut celle du fichier .env du projet. */
 export async function readSecret(dir: string, name: string): Promise<string | undefined> {
   if (process.env[name]) return process.env[name];
   try {

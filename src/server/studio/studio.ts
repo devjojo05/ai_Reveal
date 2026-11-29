@@ -31,7 +31,6 @@ function parse<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T> {
 
 const RESERVED = new Set(["admin", "api", "studio", "dashboard", "marketplace", "login", "signup", "support", "help", "settings", "aimarket", "store", "developers", "checkout"]);
 const handleSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{2,29}$/, "handle_invalid").refine((h) => !RESERVED.has(h), "handle_reserved");
-/** Adresse d'image ou de média : https, ou fichier téléversé sur la plateforme (/api/v1/files/…). */
 const httpsUrl = z
   .string()
   .trim()
@@ -39,15 +38,12 @@ const httpsUrl = z
   .refine((u) => UPLOAD_PATH_RE.test(u) || (z.url().safeParse(u).success && u.startsWith("https://")), "https_required");
 const optionalUrl = z.union([httpsUrl, z.literal("").transform(() => null), z.null()]).optional();
 
-/* ─── Compte créateur ──────────────────────────────────────────────── */
-
 export async function becomeCreator(userId: string, raw: unknown) {
   const data = parse(z.object({ handle: handleSchema, displayName: z.string().trim().min(2).max(60) }), raw);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { creator: true, wallets: { orderBy: { createdAt: "asc" }, take: 1 } } });
   if (user.creator) return user.creator;
   try {
     return await db.$transaction(async (tx) => {
-      // Les ventes sont payées en crypto : le wallet de connexion devient le wallet de réception (modifiable).
       const creator = await tx.creatorProfile.create({ data: { userId, handle: data.handle, displayName: data.displayName, payoutWallet: user.wallets[0]?.address ?? null } });
       for (const role of ["CREATOR", "DEVELOPER"] as const) {
         await tx.userRole.upsert({ where: { userId_role: { userId, role } }, create: { userId, role }, update: {} });
@@ -82,7 +78,6 @@ export const profileSchema = z.object({
 export async function updateCreatorProfile(userId: string, raw: unknown) {
   const creator = await requireCreator(userId);
   const data = parse(profileSchema, raw);
-  // Le wallet de réception doit appartenir au compte (lié par signature) : impossible de détourner les ventes vers une adresse tierce.
   if (data.payoutWallet) {
     const linked = await db.walletLink.findFirst({ where: { userId, address: data.payoutWallet } });
     if (!linked) throw new StudioError("validation", 422, { payoutWallet: "wallet_not_linked" });
@@ -96,8 +91,6 @@ export async function updateCreatorProfile(userId: string, raw: unknown) {
   return updated;
 }
 
-/* ─── Produits ─────────────────────────────────────────────────────── */
-
 const productSchema = z.object({
   name: z.string().trim().min(2).max(80),
   tagline: z.string().trim().min(5).max(160),
@@ -110,7 +103,6 @@ const productSchema = z.object({
   documentation: z.string().max(50_000).nullable().optional(),
   demoEnabled: z.boolean().default(true),
   apiEnabled: z.boolean().default(false),
-  /** LOCAL : IA téléchargée et exécutée sur le PC de l'acheteur (app de bureau). */
   delivery: z.enum(["REMOTE", "LOCAL"]).default("REMOTE"),
 });
 
@@ -128,7 +120,6 @@ export async function ownedProduct(userId: string, productId: string) {
 export async function createProduct(userId: string, raw: unknown) {
   const creator = await requireCreator(userId);
   const data = parse(productSchema, raw);
-  // Une IA locale tourne chez l'acheteur : pas de démonstration exécutée par la plateforme.
   if (data.delivery === "LOCAL") data.demoEnabled = false;
   const base = slugify(data.name);
   let slug = base;
@@ -142,12 +133,10 @@ export async function updateProduct(userId: string, productId: string, raw: unkn
   const { product } = await ownedProduct(userId, productId);
   if (product.status === "SUSPENDED") throw new StudioError("product_suspended", 403);
   const data = parse(productSchema.partial(), raw);
-  // Le mode de livraison ne change plus une fois des versions publiées : les acheteurs en dépendent.
   if (data.delivery && data.delivery !== product.delivery && (await db.productVersion.count({ where: { productId: product.id } })) > 0) {
     throw new StudioError("validation", 422, { delivery: "delivery_locked" });
   }
   if (data.delivery === "LOCAL" || (data.delivery === undefined && product.delivery === "LOCAL")) data.demoEnabled = false;
-  // Contenu contrôlé à chaque modification : une fiche publiée ne peut pas devenir interdite après coup.
   const textChanged = (["name", "tagline", "description", "features", "tags", "documentation"] as const).some((k) => data[k] !== undefined);
   if (textChanged) {
     const { aiPolicyReview, heuristicPolicy, listingTexts } = await import("../review/policy");
@@ -173,8 +162,6 @@ export async function setMedia(userId: string, productId: string, raw: unknown) 
   return db.productMedia.findMany({ where: { productId: product.id }, orderBy: { sortOrder: "asc" } });
 }
 
-/* ─── Connecteurs ──────────────────────────────────────────────────── */
-
 const connectorSchema = z.object({
   name: z.string().trim().min(2).max(60),
   kind: z.enum(["OPENAI_COMPATIBLE", "ANTHROPIC", "HTTP_WEBHOOK", "PLATFORM_PROVIDER"]),
@@ -185,7 +172,6 @@ const connectorSchema = z.object({
   timeoutMs: z.number().int().min(1000).max(120_000).default(60_000),
 });
 
-/** Les secrets sont chiffrés immédiatement ; seule une empreinte masquée est renvoyée. */
 export async function createConnector(userId: string, raw: unknown) {
   const creator = await requireCreator(userId);
   const data = parse(connectorSchema, raw);
@@ -233,7 +219,6 @@ const connectorUpdateSchema = z.object({
   secret: z.string().min(1).max(500).optional(),
 });
 
-/** Mise à jour d'un connecteur (CLI : `aimarket deploy`). Le secret, s'il est fourni, est rechiffré. */
 export async function updateConnector(userId: string, connectorId: string, raw: unknown) {
   const creator = await requireCreator(userId);
   const c = await db.connector.findUnique({ where: { id: connectorId } });
@@ -260,8 +245,6 @@ export async function listConnectors(userId: string) {
   const rows = await db.connector.findMany({ where: { creatorId: creator.id }, orderBy: { createdAt: "desc" } });
   return rows.map(publicConnector);
 }
-
-/* ─── Lecture (CLI et Studio) ──────────────────────────────────────── */
 
 export async function listMyProducts(userId: string) {
   const creator = await requireCreator(userId);
@@ -311,8 +294,6 @@ export function publicConnector<T extends { secretEncrypted: string | null }>(c:
   return { ...rest, hasSecret: Boolean(secretEncrypted) };
 }
 
-/* ─── Versions ─────────────────────────────────────────────────────── */
-
 const versionSchema = z.object({
   version: z.string().trim().regex(/^\d+\.\d+(\.\d+)?$/, "version_invalid"),
   changelog: z.string().max(5000).optional(),
@@ -359,15 +340,12 @@ export async function activateVersion(userId: string, productId: string, version
   ]);
 }
 
-/* ─── Offres tarifaires ────────────────────────────────────────────── */
-
 export const planSchema = z
   .object({
     name: z.string().trim().min(1).max(60),
     description: z.string().max(500).optional(),
     kind: z.enum(["SUBSCRIPTION", "ONE_TIME", "USAGE", "FREE"]),
     currency: z.enum(["USDC", "SOL"], { message: "currency_crypto_only" }),
-    /** Saisie décimale (« 19.99 ») convertie sans flottant. */
     price: z.string().max(20).default("0"),
     interval: z.enum(["MONTH", "YEAR"]).nullable().optional(),
     trialDays: z.number().int().min(0).max(90).default(0),
@@ -385,7 +363,6 @@ export const planSchema = z
   .superRefine((p, ctx) => {
     if (p.kind === "SUBSCRIPTION" && !p.interval) ctx.addIssue({ code: "custom", path: ["interval"], message: "required" });
     if (p.kind !== "SUBSCRIPTION" && p.trialDays > 0) ctx.addIssue({ code: "custom", path: ["trialDays"], message: "trial_subscription_only" });
-    // Jamais d'usage illimité : tout plan hors paiement à l'usage a un quota de requêtes.
     if (p.kind === "FREE" && p.price !== "0" && p.price !== "") ctx.addIssue({ code: "custom", path: ["price"], message: "free_must_be_zero" });
     if (p.kind === "FREE" && (p.requestQuota ?? 0) > 1000) ctx.addIssue({ code: "custom", path: ["requestQuota"], message: "free_quota_too_high" });
   });
@@ -394,12 +371,10 @@ export async function upsertPlan(userId: string, productId: string, planId: stri
   const { product } = await ownedProduct(userId, productId);
   const p = parse(planSchema, raw);
   if (product.delivery === "LOCAL") {
-    // IA locale : exécutée sur le matériel de l'acheteur, sans coût pour la plateforme ; pas de paiement à l'usage.
     if (p.kind === "USAGE") throw new StudioError("validation", 422, { kind: "usage_not_for_local" });
     p.requestQuota = null;
     p.includedUnits = 0;
   } else if (p.kind !== "USAGE" && p.requestQuota == null && p.includedUnits === 0) {
-    // Jamais d'usage illimité d'une IA exécutée par la plateforme.
     throw new StudioError("validation", 422, { requestQuota: "quota_required" });
   }
   let priceAmount: bigint;
@@ -419,7 +394,6 @@ export async function upsertPlan(userId: string, productId: string, planId: stri
   if (planId) {
     const existing = await db.plan.findUnique({ where: { id: planId } });
     if (!existing || existing.productId !== product.id) throw new StudioError("plan_not_found", 404);
-    // Le prix et le modèle d'une offre déjà vendue ne changent pas : les clients ont payé ces conditions.
     const sold = await db.order.count({ where: { planId, status: "PAID" } });
     if (sold > 0 && (existing.priceAmount !== priceAmount || existing.kind !== p.kind || existing.currency !== p.currency || existing.interval !== data.interval)) {
       throw new StudioError("plan_has_customers", 409);
@@ -429,7 +403,6 @@ export async function upsertPlan(userId: string, productId: string, planId: stri
   return db.plan.create({ data: { ...data, productId: product.id } });
 }
 
-/** Active ou désactive une offre sans toucher à ses conditions (les clients existants gardent leur accès). */
 export async function setPlanActive(userId: string, productId: string, planId: string, active: boolean) {
   const { product } = await ownedProduct(userId, productId);
   const existing = await db.plan.findUnique({ where: { id: planId } });
@@ -439,15 +412,12 @@ export async function setPlanActive(userId: string, productId: string, planId: s
   return plan;
 }
 
-/* ─── Publication et validation ────────────────────────────────────── */
-
 export async function submitForReview(userId: string, productId: string) {
   const { creator, product } = await ownedProduct(userId, productId);
   const problems: Record<string, string> = {};
   const localPending = product.delivery === "LOCAL" && (await db.modelPackage.count({ where: { productId, status: { in: ["CHECKING", "IN_REVIEW", "APPROVED"] } } })) > 0;
   if (!product.activeVersionId && !localPending) problems.version = "active_version_required";
   if ((await db.plan.count({ where: { productId, active: true } })) === 0) problems.plans = "plan_required";
-  // Seules les offres payantes exigent un wallet de réception : une offre gratuite ne rapporte rien à recevoir.
   const cryptoPlans = await db.plan.count({ where: { productId, active: true, kind: { not: "FREE" }, currency: { in: ["USDC", "SOL"] } } });
   if (cryptoPlans > 0 && !creator.payoutWallet) problems.payoutWallet = "wallet_required_for_crypto";
   if (Object.keys(problems).length) throw new StudioError("not_ready", 422, problems);
@@ -461,7 +431,6 @@ export async function submitForReview(userId: string, productId: string) {
       : { status: "PUBLISHED", publishedAt: product.publishedAt ?? new Date(), rejectionReason: null },
   });
   await audit({ action: "studio.product_submitted", actorId: userId, targetType: "product", targetId: product.id, metadata: { review } });
-  // Vérification automatique de la fiche (essai du connecteur, contenu) : en arrière-plan, reprise par le worker.
   if (review) {
     const { autoReviewProduct } = await import("../review/product-review");
     void autoReviewProduct(product.id).catch((e) => console.error(JSON.stringify({ level: "error", scope: "product-review", productId: product.id, error: e instanceof Error ? e.message : String(e) })));
@@ -476,8 +445,6 @@ export async function unpublishProduct(userId: string, productId: string) {
   await audit({ action: "studio.product_unpublished", actorId: userId, targetType: "product", targetId: product.id });
   return updated;
 }
-
-/* ─── Codes de réduction et promotions ─────────────────────────────── */
 
 const discountSchema = z
   .object({
@@ -524,11 +491,8 @@ export async function upsertDiscount(userId: string, discountId: string | null, 
   }
 }
 
-/* ─── Domaine personnalisé ─────────────────────────────────────────── */
-
 const domainSchema = z.string().trim().toLowerCase().regex(/^(?=.{4,253}$)([a-z0-9](-?[a-z0-9])*\.)+[a-z]{2,63}$/, "domain_invalid");
 
-/** Enregistre le domaine et renvoie l'enregistrement TXT à créer chez le registraire. */
 export async function setCustomDomain(userId: string, rawDomain: string | null) {
   const creator = await requireCreator(userId);
   if (!rawDomain) {
@@ -562,8 +526,6 @@ export async function verifyCustomDomain(userId: string, resolver: (name: string
   return db.creatorProfile.update({ where: { id: creator.id }, data: { customDomainVerifiedAt: new Date() } });
 }
 
-/* ─── Retraits ─────────────────────────────────────────────────────── */
-
 const payoutSchema = z.object({
   currency: z.enum(["USDC", "SOL"]),
   amount: z.string().max(20),
@@ -571,7 +533,6 @@ const payoutSchema = z.object({
   destination: z.string().trim().max(200).optional(),
 });
 
-/** Solde disponible = dû par la plateforme − retraits en cours de traitement. */
 export async function availableBalance(creatorId: string, currency: string): Promise<bigint> {
   const bal = (await balancesFor("creator", creatorId)).find((b) => b.currency === currency)?.balance ?? 0n;
   const pending = await db.payoutRequest.aggregate({
@@ -598,7 +559,6 @@ export async function requestPayout(userId: string, raw: unknown) {
   if (!isValidAddress(destination)) throw new StudioError("validation", 422, { method: "wallet_required" });
 
   return db.$transaction(async (tx) => {
-    // Verrou sur le profil : deux demandes simultanées ne peuvent pas dépasser le solde.
     await tx.$queryRaw`SELECT id FROM "CreatorProfile" WHERE id = ${creator.id} FOR UPDATE`;
     const bal = (await balancesFor("creator", creator.id, tx)).find((b) => b.currency === cur)?.balance ?? 0n;
     const pending = await tx.payoutRequest.aggregate({ where: { creatorId: creator.id, currency: cur, status: { in: ["REQUESTED", "APPROVED"] } }, _sum: { amount: true } });

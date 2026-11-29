@@ -1,5 +1,3 @@
-/** Client HTTP de l'API ai_Reveal (clé API en Bearer, réponses { data } / { error }). */
-
 export const CLI_VERSION: string = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : "dev";
 declare const __CLI_VERSION__: string;
 
@@ -13,7 +11,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Messages lisibles pour les erreurs les plus courantes ; sinon le code est affiché. */
 const MESSAGES: Record<string, string> = {
   storage_full: "Le serveur manque d'espace disque (il garde toujours une marge libre, 5 Go par défaut) : l'envoi est refusé.\n      → Sur votre propre serveur : libérez de la place sur le disque, ou réglez MIN_FREE_DISK_GB dans .env. Sinon : réessayez plus tard.",
   storage_quota_exceeded: "Quota de stockage de votre compte atteint.\n      → Supprimez d'anciennes versions refusées (aimarket versions rm <version>) ou hébergez les fichiers chez vous (\"hosting\": { \"baseUrl\": \"https://…\" }).",

@@ -2,12 +2,6 @@ import os from "node:os";
 import type { Llama, LlamaChatSession, LlamaContext, LlamaContextSequence, LlamaJsonSchemaGrammar, LlamaModel } from "node-llama-cpp";
 import type { Adjustable, GenerationParams, RunUi } from "../shared/ipc";
 
-/**
- * Moteur intégré llama.cpp (node-llama-cpp) : modèles texte GGUF, accélération GPU automatique
- * (Vulkan) ou processeur. Une session de conversation par IA ouverte, avec les réglages du
- * développeur (génération, préréglages, sortie JSON imposée) et ceux que l'utilisateur peut changer.
- */
-
 let llamaPromise: Promise<Llama> | null = null;
 
 async function llama(): Promise<Llama> {
@@ -30,7 +24,6 @@ export async function gpuInfo() {
 
 export const ramGb = () => Math.round((os.totalmem() / 2 ** 30) * 10) / 10;
 
-/** Configuration signée d'un paquet llama.cpp (ou du formulaire de publication pour l'essai). */
 export interface LlamaConfig extends GenerationParams {
   contextSize?: number;
   systemPrompt?: string;
@@ -49,7 +42,6 @@ interface Open {
   grammar: LlamaJsonSchemaGrammar<never> | undefined;
   abort: AbortController | null;
   config: LlamaConfig;
-  /** Température du préréglage choisi (prioritaire sur celle du paquet). */
   presetTemperature?: number;
 }
 const sessions = new Map<string, Open>();
@@ -86,7 +78,6 @@ export async function openLlama(sessionId: string, modelPath: string, config: Ll
   }
 }
 
-/** Réglages effectifs : ceux de l'utilisateur seulement s'ils sont autorisés par le développeur. */
 function effective(s: Open, params: GenerationParams) {
   const allowed = new Set(s.config.userAdjustable ?? []);
   const pick = <K extends keyof GenerationParams>(k: K) => (allowed.has(k) && params[k] !== undefined ? params[k] : undefined);
@@ -112,7 +103,6 @@ export async function promptLlama(sessionId: string, text: string, onToken: (t: 
       topP: g.topP,
       topK: g.topK,
       minP: g.minP,
-      // Sans limite déclarée : au plus la taille du contexte (un modèle sans jeton de fin ne tourne pas sans fin).
       maxTokens: g.maxTokens ?? s.context.contextSize,
       seed: g.seed,
       repeatPenalty: g.repeatPenalty ? { penalty: g.repeatPenalty } : undefined,
@@ -135,10 +125,6 @@ export async function promptLlama(sessionId: string, text: string, onToken: (t: 
   }
 }
 
-/**
- * Nouvelle conversation : avec un autre préréglage, ou le prompt système de l'utilisateur
- * (seulement si le développeur l'autorise).
- */
 export async function resetLlama(sessionId: string, opts: { presetId?: string; systemPrompt?: string }) {
   const { LlamaChatSession } = await import("node-llama-cpp");
   const s = sessions.get(sessionId);

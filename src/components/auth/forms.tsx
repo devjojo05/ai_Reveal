@@ -14,10 +14,6 @@ import { safeNext } from "@/lib/safe-next";
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
-/**
- * Connexion par wallet : 1) connexion du wallet, 2) signature d'un message
- * unique émis par le serveur. Aucune transaction, aucun mot de passe.
- */
 export function WalletLogin({ next }: { next?: string }) {
   const { t } = useI18n();
   const W = t.wallet;
@@ -33,7 +29,6 @@ export function WalletLogin({ next }: { next?: string }) {
       if (!address) return;
       if (!signMessage) return setError(W.noSignMessage);
       setError(null);
-      // Une coupure réseau ne doit pas laisser le bouton bloqué sans explication.
       const challenge = await api<{ nonce: string; message: string }>("/api/v1/auth/wallet", { body: { address } }).catch(() => null);
       if (!challenge) return setError(W.networkError);
       if (!challenge.ok) return setError(errorMessage(t, challenge.error.code, challenge.error.retryAfter));
@@ -88,10 +83,6 @@ export function WalletLogin({ next }: { next?: string }) {
   );
 }
 
-/**
- * La vérification se fait par POST depuis la page (et non au simple
- * chargement du lien) : les scanners de liens des messageries ne la déclenchent pas.
- */
 export function VerifyEmail({ token }: { token: string }) {
   const { t } = useI18n();
   const router = useRouter();

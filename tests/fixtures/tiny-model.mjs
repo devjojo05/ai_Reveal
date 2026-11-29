@@ -1,11 +1,3 @@
-// Minuscule modèle GGUF « llama » complet (≈ 200 Ko), généré à la volée pour les tests :
-// vrai tokeniseur SentencePiece (avec octets de repli), vrai modèle de conversation (ChatML),
-// poids pseudo-aléatoires déterministes. llama.cpp le charge et génère du texte (sans aucun sens).
-// Aucune donnée tierce : pas de licence de modèle à respecter.
-//
-// Variantes pour tester la vérification : { corrupt: "nan" } (valeur invalide dans un tenseur),
-// { corrupt: "truncated" } (fichier tronqué), { chatTemplate: false }, { license: "cc-by-nc-4.0" }.
-
 const T = { UINT32: 4, INT32: 5, FLOAT32: 6, BOOL: 7, STRING: 8, ARRAY: 9 };
 
 function u32(n) { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; }
@@ -29,7 +21,6 @@ function kvArray(key, itemType, values) {
   return Buffer.concat([str(key), u32(T.ARRAY), u32(itemType), u64(values.length), ...values.map(enc)]);
 }
 
-/** Vocabulaire SentencePiece : spéciaux, 256 octets de repli, caractères et débuts de mots courants. */
 function vocabulary() {
   const tokens = [];
   const types = [];
@@ -50,7 +41,6 @@ function vocabulary() {
   return { tokens, types, scores, imStart: 259, imEnd: 260 };
 }
 
-/** Générateur pseudo-aléatoire déterministe (poids identiques d'un test à l'autre). */
 function rng(seed) {
   let s = seed >>> 0;
   return () => {
@@ -62,10 +52,10 @@ function rng(seed) {
 export function buildTinyModel(opts = {}) {
   const { tokens, types, scores, imEnd } = vocabulary();
   const V = tokens.length;
-  const E = 32; // dimension
-  const H = 2; // têtes d'attention
+  const E = 32;
+  const H = 2;
   const FF = 64;
-  const L = 2; // couches
+  const L = 2;
   const CTX = 512;
 
   const kv = [
@@ -98,7 +88,6 @@ export function buildTinyModel(opts = {}) {
       "{% for message in messages %}{{'<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>' + '\\n'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\\n' }}{% endif %}"));
   }
 
-  // Tenseurs (float32), dimensions dans l'ordre GGUF (ne0 = dimension la plus rapide).
   const tensors = [["token_embd.weight", [E, V]], ["output_norm.weight", [E]], ["output.weight", [E, V]]];
   for (let i = 0; i < L; i++) {
     tensors.push(
@@ -113,8 +102,6 @@ export function buildTinyModel(opts = {}) {
   const infos = [];
   const datas = [];
   let offset = 0;
-  // Les jetons d'octets et spéciaux ont une sortie nulle : le modèle (choix glouton) ne produit
-  // que des caractères et des mots du vocabulaire, donc un texte lisible (sans aucun sens).
   const readableFrom = 261;
   for (const [name, dims] of tensors) {
     const count = dims.reduce((a, b) => a * b, 1);

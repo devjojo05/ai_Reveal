@@ -45,7 +45,6 @@ Next.js 16, TypeScript strict, Tailwind 4, PostgreSQL et Prisma. Design system c
 - ✅ Rattrapage des paiements par le worker.
 - ✅ Liaison de wallet par signature ed25519, affichage des soldes réels.
 - 🔌 Parcours wallet complet (Phantom, Solflare) : la logique de vérification est testée sur des transactions types, mais un vrai paiement Devnet reste à faire, avec `PLATFORM_TREASURY_ADDRESS` renseigné.
-- ⏳ Programme Anchor `programs/aimarket` (paiement réparti, registre de licences) : écrit et tests unitaires inclus, mais **non compilé ni déployé** sur cette machine, faute des outils C++ de Visual Studio ou de WSL. L'application n'en dépend pas : elle utilise des virements directs vérifiés, à l'effet équivalent. Voir `programs/README.md`.
 
 ## Phase 8 : Tableaux de bord ✅
 - Utilisateur : accès, achats, abonnements (résilier, reprendre, renouveler), factures, utilisation, crédits, wallet, favoris, sécurité.

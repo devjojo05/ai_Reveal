@@ -9,13 +9,7 @@ import { downloadState } from "./downloads";
 import { gpuInfo, ramGb } from "./engine-llama";
 import { filesFor, recommendVariant, variantChoices, variantsOf } from "./variants";
 
-/** Clés publiques de confiance de la plateforme (actuelle et suivante), intégrées à la construction de l'app. */
 declare const __SIGNING_PUBLIC_KEYS__: string[];
-
-/**
- * Bibliothèque : IA possédées. Tout manifeste et toute licence sont vérifiés avec la clé publique
- * de la plateforme intégrée à l'app : un paquet non signé, modifié ou retiré n'est jamais exécuté.
- */
 
 export const signingConfigured = () => __SIGNING_PUBLIC_KEYS__.length > 0;
 
@@ -41,8 +35,6 @@ async function deleteLocal(packageId: string) {
   store.removePackage(packageId);
 }
 
-/** Synchronise avec le serveur : nouveaux droits, nouvelles versions validées, paquets retirés. */
-/** Variante utilisée pour un paquet : celle choisie par l'utilisateur, sinon celle conseillée pour ce PC. */
 export async function chosenVariant(manifest: PackageManifest, packageId: string): Promise<{ selected: string | null; recommended: string | null }> {
   const variants = variantsOf(manifest);
   if (!variants.length) return { selected: null, recommended: null };
@@ -67,10 +59,9 @@ export async function syncLibrary(): Promise<LibraryItem[]> {
       try {
         manifest = verifiedManifest(it.package.manifest, it.package.signature);
       } catch {
-        manifest = null; // signature invalide : ignoré, jamais exécuté
+        manifest = null;
       }
     }
-    // Une nouvelle version validée remplace l'ancienne : l'ancienne est supprimée du disque.
     for (const [id, p] of Object.entries(store.packages())) {
       if (p.productId === it.product.id && id !== it.package?.id) await deleteLocal(id);
     }
@@ -85,7 +76,6 @@ export async function syncLibrary(): Promise<LibraryItem[]> {
     const wanted = manifest ? filesFor(manifest, choice.selected) : new Set<string>();
     const size = manifest ? manifest.files.filter((f) => wanted.has(f.id)).reduce((n, f) => n + Number(f.encryptedSize), 0) : 0;
     const licence = local?.licence ? (JSON.parse(local.licence.payload) as Licence) : null;
-    // Installée = tous les fichiers de la variante choisie sont présents et vérifiés.
     const complete = Boolean(local && [...wanted].every((id) => local.files[id]?.done));
     const install = it.package ? downloadState(it.package.id) : { state: "none" as const, done: 0, total: 0 };
     items.push({
@@ -99,16 +89,11 @@ export async function syncLibrary(): Promise<LibraryItem[]> {
       licenceValidUntil: licence?.validUntil ?? null,
     });
   }
-  // Droits disparus (remboursement, abonnement échu) : les fichiers locaux sont supprimés.
   const kept = new Set(lib.items.map((i) => i.product.id));
   for (const [id, p] of Object.entries(store.packages())) if (!kept.has(p.productId)) await deleteLocal(id);
   return items;
 }
 
-/**
- * Licence valide et clé de contenu pour ce paquet. En ligne : renouvelée auprès du serveur.
- * Hors ligne : la licence signée enregistrée suffit jusqu'à sa date de validité.
- */
 export async function contentKeyFor(packageId: string): Promise<{ key: Buffer; licence: Licence }> {
   const p = store.packages()[packageId];
   const device = store.getDevice();
@@ -131,7 +116,6 @@ export async function contentKeyFor(packageId: string): Promise<{ key: Buffer; l
   }
   const stored = store.packages()[packageId]!;
   const licence = check(stored.licence!.payload, stored.licence!.signature);
-  // Hors ligne, l'horloge du PC fait foi : reculée, elle ne permet pas de prolonger une licence.
   if (!online && store.clockRolledBack()) throw new Error("clock_rollback");
   store.observeTime(Date.now());
   if (new Date(licence.validUntil).getTime() < Date.now()) throw new Error("licence_expired");

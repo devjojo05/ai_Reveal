@@ -13,7 +13,7 @@ describe("détection du type d'image par signature binaire", () => {
   it("refuse SVG, HTML, exécutables et fichiers déguisés", () => {
     expect(sniffImage(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'))).toBeNull();
     expect(sniffImage(new TextEncoder().encode("<!doctype html><script>"))).toBeNull();
-    expect(sniffImage(bytes(0x4d, 0x5a, 0x90, 0x00))).toBeNull(); // MZ (exécutable Windows)
+    expect(sniffImage(bytes(0x4d, 0x5a, 0x90, 0x00))).toBeNull();
     expect(sniffImage(new Uint8Array([]))).toBeNull();
   });
   it("valide les noms de fichiers servis (pas de traversée de répertoire)", () => {

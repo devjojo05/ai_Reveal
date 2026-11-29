@@ -26,18 +26,15 @@ describe("sauvegardes de la base", () => {
 
     const b = await createBackup(dir);
     expect(b.rows).toBeGreaterThan(5);
-    // Le fichier ne contient rien de lisible : ni e-mail, ni nom de produit.
     const raw = await readFile(b.file);
     expect(raw.subarray(0, 8).toString()).toBe("AIMENC01");
     expect(raw.includes(Buffer.from(buyer.email!))).toBe(false);
     expect(() => gunzipSync(raw)).toThrow();
 
-    // Changements après la sauvegarde…
     await db.product.delete({ where: { id: product.id } });
     await db.user.delete({ where: { id: buyer.id } });
     const intruder = await makeUser();
 
-    // … annulés par la restauration.
     const r = await restoreBackup(b.file);
     expect(r.rows).toBe(b.rows);
     expect(await db.user.findUnique({ where: { id: intruder.id } })).toBeNull();
@@ -62,7 +59,7 @@ describe("sauvegardes de la base", () => {
     }
     process.env.BACKUP_DIR = dir;
     try {
-      expect(await dailyBackup()).toBe(0); // une sauvegarde récente existe déjà
+      expect(await dailyBackup()).toBe(0);
     } finally {
       delete process.env.BACKUP_DIR;
     }

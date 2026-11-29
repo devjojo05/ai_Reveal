@@ -1,16 +1,9 @@
-/**
- * Lecture des métadonnées d'un fichier GGUF (format des modèles llama.cpp), en flux :
- * seuls les premiers mégaoctets sont nécessaires. Sert aux contrôles automatiques
- * (le fichier est-il vraiment un modèle ?) et à l'affichage (architecture, quantification…).
- */
-
 export class GgufError extends Error {
   constructor(public readonly code: string) {
     super(code);
   }
 }
 
-/** Source séquentielle d'octets : `next()` renvoie le morceau suivant, ou null à la fin. */
 export class ByteReader {
   private buf: Buffer = Buffer.alloc(0);
   private ended = false;
@@ -93,7 +86,6 @@ async function readScalar(r: ByteReader, type: T): Promise<string | number | boo
   }
 }
 
-/** Lit l'en-tête et toutes les métadonnées (les longs tableaux, comme le vocabulaire, sont seulement comptés). */
 export async function readGguf(r: ByteReader): Promise<GgufInfo> {
   const magic = await r.read(4);
   if (magic.toString("ascii") !== "GGUF") throw new GgufError("not_gguf");
@@ -130,7 +122,6 @@ export async function readGguf(r: ByteReader): Promise<GgufInfo> {
   return { version, tensorCount: Number(tensorCount), metadata };
 }
 
-/** Types de quantification (general.file_type de llama.cpp). */
 const FILE_TYPES: Record<number, string> = {
   0: "F32", 1: "F16", 2: "Q4_0", 3: "Q4_1", 7: "Q8_0", 8: "Q5_0", 9: "Q5_1", 10: "Q2_K", 11: "Q3_K_S", 12: "Q3_K_M",
   13: "Q3_K_L", 14: "Q4_K_S", 15: "Q4_K_M", 16: "Q5_K_S", 17: "Q5_K_M", 18: "Q6_K", 19: "IQ2_XXS", 20: "IQ2_XS",
@@ -151,7 +142,6 @@ export interface ModelSummary {
   vocabSize: number | null;
   tensorCount: number;
   hasChatTemplate: boolean;
-  /** Licence et modèle de base inscrits dans le fichier (souvent présents dans les GGUF de Hugging Face). */
   license?: string | null;
   baseModel?: string | null;
 }
@@ -182,9 +172,6 @@ export function summarize(info: GgufInfo): ModelSummary {
   };
 }
 
-/* ─── Écriture minimale (tests, exemples) ──────────────────────────── */
-
-/** Construit un petit en-tête GGUF valide (pour les tests). */
 export function buildGgufHeader(kv: Record<string, string | number | string[]>, tensorCount = 1): Buffer {
   const parts: Buffer[] = [Buffer.from("GGUF", "ascii")];
   const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };

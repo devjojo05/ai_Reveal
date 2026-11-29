@@ -2,13 +2,8 @@ import { z } from "zod";
 import { FIELDS } from "./fields";
 import { manifestSchema } from "./manifest";
 
-/**
- * Schéma JSON d'aimarket.json (servi sur /cli/aimarket.schema.json) : les éditeurs (VS Code…)
- * complètent et expliquent chaque champ, et soulignent les erreurs avant même la CLI.
- */
 export function buildSchema(): Record<string, unknown> {
   const schema = z.toJSONSchema(manifestSchema, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
-  // Descriptions et exemples, champ par champ.
   const annotate = (node: Record<string, unknown> | undefined, path: string[]) => {
     if (!node || typeof node !== "object") return;
     const key = path.join(".");

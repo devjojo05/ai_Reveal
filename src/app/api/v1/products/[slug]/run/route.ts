@@ -2,11 +2,6 @@ import { apiActor, apiError, ok, readJson, route, assertSameOrigin } from "@/ser
 import { db } from "@/server/db";
 import { runProduct } from "@/server/ai/run";
 
-/**
- * POST /api/v1/products/:slug/run — exécute l'IA.
- * Corps : { messages: [{ role, content }], mode?: "paid" | "playground" }
- * Authentification : `Authorization: Bearer aim_…` (clé API) ou session.
- */
 export const POST = route<{ params: Promise<{ slug: string }> }>(async (req, ctx) => {
   const actor = await apiActor(req);
   if (!actor) return apiError("unauthorized", 401);

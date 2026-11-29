@@ -8,7 +8,6 @@ import { MyModels } from "./MyModels";
 import { useToast } from "../toast";
 import { t } from "../i18n";
 
-/** IA possédées : installation (téléchargement vérifié), lancement, suppression. */
 export function Library({ nav }: { nav: Nav }) {
   const [items, setItems] = useState<LibraryItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);

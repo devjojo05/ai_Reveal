@@ -5,14 +5,6 @@ import https from "node:https";
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { Readable } from "node:stream";
 
-/**
- * Protection SSRF : les URL fournies par les créateurs (connecteurs, webhooks)
- * ne doivent pas permettre d'atteindre le réseau interne de la plateforme.
- *
- * En développement, les adresses privées sont autorisées par défaut (pour
- * Ollama, LM Studio… sur la machine) ; en production elles sont refusées sauf
- * si ALLOW_PRIVATE_URLS=true.
- */
 export class UnsafeUrlError extends Error {
   constructor(message: string) {
     super(message);
@@ -60,15 +52,8 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
   return url;
 }
 
-/* ─── Requêtes sortantes protégées contre le « DNS rebinding » ───────── */
-
 type LookupCallback = (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void;
 
-/**
- * Résolution DNS vérifiée au moment même de la connexion : un nom qui résout vers une adresse
- * interne est refusé, même s'il pointait vers une adresse publique lors de la vérification
- * précédente (attaque par « DNS rebinding »).
- */
 export function guardedLookup(hostname: string, options: { all?: boolean; family?: number } | number, callback: LookupCallback) {
   const opts = typeof options === "number" ? { family: options } : options;
   dnsLookup(hostname, { family: opts.family, all: true }, (err, addresses) => {
@@ -82,11 +67,6 @@ export function guardedLookup(hostname: string, options: { all?: boolean; family
   });
 }
 
-/**
- * `fetch` des URL fournies par les créateurs (connecteurs, webhooks, fichiers de modèles) :
- * contrôle de l'URL, puis connexion avec la résolution vérifiée ci-dessus. Les redirections ne
- * sont jamais suivies automatiquement (la réponse 3xx est rendue à l'appelant).
- */
 export const guardedFetch: typeof fetch = async (input, init = {}) => {
   const url = await assertPublicUrl(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
   const headers: Record<string, string> = {};

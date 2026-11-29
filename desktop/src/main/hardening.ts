@@ -1,11 +1,5 @@
 import { app, Menu, session, shell } from "electron";
 
-/**
- * Durcissement de l'app de bureau (en plus des « fusibles » Electron posés à l'empaquetage :
- * pas de mode Node, pas d'inspecteur, pas de NODE_OPTIONS, intégrité de l'archive vérifiée).
- */
-
-/** Adresse locale (développement) : seul cas où le serveur peut être en http. */
 export function isLoopback(url: string | URL): boolean {
   try {
     const h = (typeof url === "string" ? new URL(url) : url).hostname.replace(/^\[|\]$/g, "");
@@ -15,7 +9,6 @@ export function isLoopback(url: string | URL): boolean {
   }
 }
 
-/** Serveur en https obligatoire : sinon la clé API et les licences circuleraient en clair. */
 export function assertSecureUrl(url: string) {
   const u = new URL(url);
   if (u.protocol === "https:") return;
@@ -23,10 +16,6 @@ export function assertSecureUrl(url: string) {
   throw new Error("insecure_server");
 }
 
-/**
- * Avant le démarrage : bac à sable imposé à tous les rendus, et refus des options de débogage
- * à distance dans l'app installée (sauf tests automatisés explicites).
- */
 export function hardenProcess() {
   app.enableSandbox();
   const debug = ["remote-debugging-port", "remote-debugging-pipe", "inspect", "inspect-brk", "js-flags"].some((s) => app.commandLine.hasSwitch(s));
@@ -35,7 +24,6 @@ export function hardenProcess() {
   }
 }
 
-/** Après le démarrage : aucune permission, aucune navigation, aucune fenêtre ni vue imbriquée. */
 export function hardenSessions(serverOrigin: () => string) {
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
@@ -53,21 +41,17 @@ export function hardenSessions(serverOrigin: () => string) {
       if (!url.startsWith("app://bundle/") && !url.startsWith("aimpkg://")) ev.preventDefault();
     });
     contents.setWindowOpenHandler(({ url }) => {
-      // Seules les pages du serveur (signature, paiement) s'ouvrent, et dans le navigateur.
       try {
         if (new URL(url).origin === new URL(serverOrigin()).origin && process.env.AIMARKET_NO_EXTERNAL !== "1") void shell.openExternal(url);
       } catch {
-        /* adresse invalide : ignorée */
       }
       return { action: "deny" };
     });
   });
 
-  // App installée : pas de menu (donc pas de raccourci vers les outils de développement).
   if (app.isPackaged) Menu.setApplicationMenu(null);
 }
 
-/** Politique de contenu de l'interface, posée par le protocole app:// (en plus de la balise meta). */
 export function rendererCsp(serverUrl: string): string {
   let server = "";
   try {
@@ -92,12 +76,10 @@ export function rendererCsp(serverUrl: string): string {
   ].join("; ");
 }
 
-/** Adresses que l'interface peut faire ouvrir dans le navigateur. */
 export function isOpenableUrl(url: string, serverUrl: string): boolean {
   try {
     const u = new URL(url);
     if (u.origin === new URL(serverUrl).origin) return true;
-    // Explorateur Solana (paiements), Hugging Face (modèles et licences), sites des wallets (installation).
     const allowed = ["explorer.solana.com", "huggingface.co", "phantom.com", "phantom.app", "solflare.com"];
     return u.protocol === "https:" && allowed.includes(u.hostname);
   } catch {

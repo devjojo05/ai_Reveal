@@ -6,15 +6,9 @@ import { generateToken, hashToken } from "../crypto/tokens";
 import { assertPublicUrl } from "../ai/url-guard";
 import { WEBHOOK_EVENTS } from "./events";
 
-/**
- * Clés API des développeurs. La clé complète n'est montrée qu'une fois, à la
- * création ; seul son hash est stocké. Format : aim_<43 caractères>.
- */
 export const API_KEY_PREFIX = "aim_";
 const MAX_KEYS = 20;
 
-/** Périmètres d'une clé. Aucune clé ne donne accès à l'administration. */
-/** run : utiliser les IA ; studio : publier ; library : bibliothèque de l'app de bureau (appareils, licences, téléchargements). */
 export const API_SCOPES = ["run", "studio", "library"] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 
@@ -52,7 +46,6 @@ export function publicKey(k: { id: string; name: string; prefix: string; scopes:
 
 export const BEARER_RE = /^Bearer\s+(aim_[A-Za-z0-9_-]{20,80})$/;
 
-/** Authentifie un appel `Authorization: Bearer aim_…`. */
 export async function authenticateApiKey(header: string | null) {
   const m = header?.match(BEARER_RE);
   if (!m) return null;
@@ -81,8 +74,6 @@ export async function authenticateApiKey(header: string | null) {
     },
   };
 }
-
-/* ─── Points de terminaison webhook ────────────────────────────────── */
 
 const webhookSchema = z.object({
   url: z.string().trim().url().max(500),

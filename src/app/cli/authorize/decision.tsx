@@ -7,7 +7,6 @@ import { api, errorMessage, type ApiErrorBody } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/primitives";
 
-/** Boutons Autoriser / Refuser d'une demande de connexion de la CLI. */
 export function CliDecision({ userCode }: { userCode: string }) {
   const { t } = useI18n();
   const [pending, start] = useTransition();

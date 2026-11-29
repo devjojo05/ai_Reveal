@@ -5,10 +5,6 @@ import { workerStatus } from "@/server/worker-status";
 
 export const dynamic = "force-dynamic";
 
-/**
- * GET /api/v1/health — état des dépendances (pour le monitoring).
- * HTTP 503 si la base est indisponible ; « degraded » si le worker ne tourne pas.
- */
 export async function GET() {
   let database = "ok";
   let worker = "unknown";

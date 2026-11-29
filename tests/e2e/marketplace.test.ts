@@ -1,9 +1,3 @@
-/**
- * Parcours créateur → publication → client → exécution, de bout en bout sur
- * le serveur HTTP (npm run build && ALLOW_PRIVATE_URLS=true npm start).
- * Le « modèle » est un faux serveur compatible OpenAI lancé par ce test sur
- * 127.0.0.1 : il permet de vérifier toute la chaîne sans fournisseur payant.
- */
 import "dotenv/config";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -78,7 +72,6 @@ describe("parcours créateur", () => {
     const free = await creator.call(`/api/v1/studio/products/${ctx.productId}/plans`, { body: { name: "Gratuit", kind: "FREE", currency: "USDC", price: "0", requestQuota: 3 } });
     expect(free.status).toBe(200);
     ctx.freePlanId = free.json.data.id;
-    // Paiements uniquement en crypto : une offre en euros est refusée.
     const fiat = await creator.call(`/api/v1/studio/products/${ctx.productId}/plans`, { body: { name: "Pro", kind: "SUBSCRIPTION", currency: "EUR", price: "9.99", interval: "MONTH", requestQuota: 500 } });
     expect(fiat.status).toBe(422);
     expect(fiat.json.error.details.currency).toBe("currency_crypto_only");
@@ -104,7 +97,6 @@ describe("parcours créateur", () => {
     expect((p.reviewChecks as { name: string; status: string }[]).find((c) => c.name === "connector:test")?.status).toBe("ok");
     expect((await buyer.call(`/api/v1/products/${ctx.slug}`)).json.data.verification).toBe("auto");
 
-    // L'équipe peut ensuite vérifier manuellement (badge vert) ; un créateur ne le peut pas.
     await admin.login();
     await db.userRole.create({ data: { userId: await userIdOf(admin), role: "SUPER_ADMIN" } });
     expect((await creator.call(`/api/v1/admin/versions/${p.activeVersionId}`, { body: { verified: true } })).status).toBe(403);
@@ -118,7 +110,6 @@ describe("parcours client", () => {
     await buyer.login();
     const search = await buyer.call(`/api/v1/products?q=${encodeURIComponent(`E2E ${stamp}`)}`);
     expect(search.json.data.items.map((p: { slug: string }) => p.slug)).toContain(ctx.slug);
-    // Le catalogue et les fiches sont dans l'application de bureau : les anciennes pages web y mènent.
     const page = await buyer.call(`/p/${ctx.slug}`);
     expect(page.status).toBe(307);
     expect(page.res.headers.get("location")).toContain("/download");

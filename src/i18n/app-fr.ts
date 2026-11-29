@@ -1,4 +1,3 @@
-/** Textes des pages marketplace, Studio, compte, développeurs et administration (français, référence). */
 export const appFr = {
   nav2: { marketplace: "Marketplace", studio: "Studio", developers: "Développeurs", account: "Mon compte" },
   wallet: {

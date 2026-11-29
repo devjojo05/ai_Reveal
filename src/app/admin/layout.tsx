@@ -5,7 +5,6 @@ import { Container } from "@/components/ui/kit";
 
 export const metadata = { title: "Administration", robots: { index: false } };
 
-/** Administration : séparée du tableau de bord, invisible (404) pour les non-administrateurs. */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requirePermission("admin.access", "/admin");
   const { t } = await getDictionary();

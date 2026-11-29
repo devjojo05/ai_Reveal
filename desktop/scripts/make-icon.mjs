@@ -1,16 +1,14 @@
-// Icône de l'app : « A » blanc géométrique sur carré noir (identité noir et blanc du site), PNG 256×256.
-// electron-builder la convertit en .ico. Rendu par suréchantillonnage, sans dépendance.
 import { deflateSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-const N = 256, S = 4; // taille, suréchantillonnage
+const N = 256, S = 4;
 const segs = [
   [[72, 206], [128, 50]],
   [[184, 206], [128, 50]],
   [[95, 150], [161, 150]],
 ];
-const W = 24; // épaisseur du trait
+const W = 24;
 function inA(x, y) {
   for (const [[x1, y1], [x2, y2]] of segs) {
     const dx = x2 - x1, dy = y2 - y1;

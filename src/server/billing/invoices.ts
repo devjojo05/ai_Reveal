@@ -1,10 +1,6 @@
 import { brand } from "@/config/brand";
 import type { Tx } from "./ledger";
 
-/**
- * Émet la facture d'une commande payée. Numérotation séquentielle continue
- * par année (exigence légale : pas de trou), attribuée de façon atomique.
- */
 export async function issueInvoice(tx: Tx, orderId: string) {
   const existing = await tx.invoice.findUnique({ where: { orderId } });
   if (existing) return existing;

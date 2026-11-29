@@ -27,7 +27,6 @@ export default async function AdminProducts() {
                   <Link href={`/p/${p.slug}`} className="font-medium hover:underline">{p.name}</Link>
                   <p className="text-xs text-muted-foreground">@{p.creator.handle} · {t.market.types[p.type]} · {p.plans.length} {S.plans.toLowerCase()} · {p.activeVersion?.connector?.kind ?? "—"} {p.activeVersion?.connector?.baseUrl ?? ""}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.tagline}</p>
-                  {/* Vérification automatique de la fiche : affichée quand elle a laissé la décision à un administrateur. */}
                   {(p.reviewChecks as { name: string; status: string; detail: string }[]).length > 0 && (
                     <ul className="mt-2 flex flex-col gap-0.5 text-xs">
                       {(p.reviewChecks as { name: string; status: string; detail: string }[]).map((c, i) => (

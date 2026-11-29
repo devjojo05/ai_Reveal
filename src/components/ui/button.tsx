@@ -8,7 +8,6 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // Bouton principal noir ; au survol, une ombre portée nette en gris neutre.
         default:
           "border border-foreground bg-foreground text-background hover:shadow-[3px_3px_0_var(--shadow)] hover:-translate-x-px hover:-translate-y-px",
         secondary: "border border-line-soft bg-muted text-foreground hover:border-foreground",

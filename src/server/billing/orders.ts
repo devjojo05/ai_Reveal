@@ -14,17 +14,13 @@ export class BillingError extends Error {
   }
 }
 
-/** Paiements uniquement en crypto (Solana) ; une commande non payée expire après 30 min. */
 const ORDER_TTL = { SOLANA: 30 * 60_000, FREE: 0 } as const;
-
-/* ─── Création de commande ─────────────────────────────────────────── */
 
 export interface CreateOrderInput {
   planId: string;
   quantity?: number;
   discountCode?: string | null;
   provider: PaymentProvider;
-  /** Renouvellement manuel (prépayé) d'un abonnement existant. */
   renewSubscriptionId?: string;
 }
 
@@ -44,7 +40,6 @@ async function findDiscount(client: Tx, creatorId: string, productId: string, co
   return d;
 }
 
-/** Promotion automatique de la boutique (la plus avantageuse s'applique seule). */
 async function findAutoPromotion(client: Tx, plan: Plan & { product: { creatorId: string; id: string } }, quantity: number) {
   const now = new Date();
   const promos = await client.discountCode.findMany({
@@ -64,7 +59,6 @@ async function findAutoPromotion(client: Tx, plan: Plan & { product: { creatorId
       const off = priceOrder(plan, quantity, p).discount;
       if (off > bestOff) [best, bestOff] = [p, off];
     } catch {
-      /* promotion inapplicable à cette devise */
     }
   }
   return best;
@@ -114,7 +108,6 @@ export async function createOrder(buyerId: string, input: CreateOrderInput): Pro
     if (existing) throw new BillingError("already_owned", 409);
   }
 
-  // Affiliation : uniquement si le parrain n'est ni l'acheteur ni le vendeur.
   const referrerId =
     buyer.referredBy && buyer.referredBy.referrerId !== buyerId && buyer.referredBy.referrerId !== plan.product.creator.userId
       ? buyer.referredBy.referrerId
@@ -149,27 +142,18 @@ export async function createOrder(buyerId: string, input: CreateOrderInput): Pro
   return order;
 }
 
-/* ─── Encaissement (idempotent) ────────────────────────────────────── */
-
 export interface PaymentConfirmation {
   providerRef: string | null;
   paymentFee?: bigint;
   networkFee?: bigint;
   paidAt?: Date;
-  /** Abonnement prolongé par un prestataire externe (non utilisé : paiements Solana prépayés). */
   subscriptionRef?: string;
   periodEnd?: Date;
 }
 
-/**
- * Valide le paiement d'une commande et en tire toutes les conséquences dans
- * UNE transaction : statut, registre, droits, compteurs, facture, affiliation.
- * Rejouer l'appel (webhook dupliqué, double vérification) ne change rien.
- */
 export async function fulfillOrder(orderId: string, payment: PaymentConfirmation) {
   const result = await db.$transaction(
     async (tx) => {
-      // Verrou de ligne : deux confirmations simultanées sont sérialisées.
       await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
       const order = await tx.order.findUniqueOrThrow({
         where: { id: orderId },
@@ -207,7 +191,6 @@ export async function fulfillOrder(orderId: string, payment: PaymentConfirmation
         },
       });
 
-      /* Registre : vente */
       const cur = order.currency;
       const clearingProvider = order.provider === "FREE" ? "free" : order.provider;
       if (split.gross > 0n) {
@@ -232,7 +215,6 @@ export async function fulfillOrder(orderId: string, payment: PaymentConfirmation
               : []),
           ],
         });
-        // Solana : la part créateur est versée directement on-chain par l'acheteur.
         if (order.provider === "SOLANA" && split.creatorNet > 0n) {
           await post(tx, {
             idempotencyKey: `settle:${order.id}`,
@@ -249,7 +231,6 @@ export async function fulfillOrder(orderId: string, payment: PaymentConfirmation
         split = { ...split };
       }
 
-      /* Affiliation (en attente pendant la fenêtre de remboursement) */
       if (order.referrerId) {
         for (const [program, amount] of [["PLATFORM", split.affiliateCommission], ["CREATOR", split.creatorAffiliateCommission]] as const) {
           if (amount > 0n) {
@@ -260,11 +241,9 @@ export async function fulfillOrder(orderId: string, payment: PaymentConfirmation
         }
       }
 
-      /* Droits d'accès */
       const firstAccess = (await tx.entitlement.count({ where: { userId: order.buyerId, productId: order.productId } })) === 0;
       await grantAccess(tx, order, order.plan, paidAt, payment);
 
-      /* Compteurs, réduction, facture */
       await tx.product.update({
         where: { id: order.productId },
         data: {
@@ -326,12 +305,10 @@ async function grantAccess(tx: Tx, order: Order, plan: Plan, paidAt: Date, payme
     return;
   }
 
-  // Abonnement : création ou prolongation.
   const interval = plan.interval ?? "MONTH";
   let sub = order.subscriptionId ? await tx.subscription.findUnique({ where: { id: order.subscriptionId } }) : null;
   if (!sub && payment.subscriptionRef) sub = await tx.subscription.findUnique({ where: { providerRef: payment.subscriptionRef } });
   if (!sub) {
-    // Un essai gratuit en cours pour ce produit est converti en abonnement payant.
     sub = await tx.subscription.findFirst({
       where: { userId: order.buyerId, planId: plan.id, status: "TRIALING", providerRef: null },
     });
@@ -382,7 +359,6 @@ async function grantAccess(tx: Tx, order: Order, plan: Plan, paidAt: Date, payme
   }
 }
 
-/** Marque comme expirées les commandes jamais payées (worker). */
 export async function expireStaleOrders(): Promise<number> {
   const { count } = await db.order.updateMany({
     where: { status: "PENDING", expiresAt: { lt: new Date() } },

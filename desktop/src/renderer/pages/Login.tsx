@@ -8,11 +8,6 @@ import { LangContext } from "../App";
 
 interface Ticket { userCode: string; verificationUriComplete: string; qr: string; expiresIn: number }
 
-/**
- * Connexion : l'app affiche un code ; on l'approuve avec son wallet dans le navigateur
- * (Phantom, Solflare) ou en scannant le QR avec un wallet mobile. Aucune phrase de
- * récupération, aucune clé privée de wallet ne passe par l'app.
- */
 export function Login({ info, onDone }: { info: AppInfo; onDone: () => Promise<void> }) {
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +34,6 @@ export function Login({ info, onDone }: { info: AppInfo; onDone: () => Promise<v
     [onDone],
   );
 
-  // Compte à rebours de la validité du code.
   useEffect(() => {
     if (!ticket) return;
     const t = setInterval(() => setLeft(Math.max(0, Math.round((deadline.current - Date.now()) / 1000))), 1000);
@@ -84,7 +78,6 @@ export function Login({ info, onDone }: { info: AppInfo; onDone: () => Promise<v
   return (
     <div className="grid-lines flex h-full items-center justify-center overflow-y-auto p-8">
       <div className="fade-in grid w-full max-w-4xl grid-cols-[1fr_440px] border border-foreground bg-background shadow-offset">
-        {/* Présentation */}
         <div className="flex flex-col justify-between gap-8 border-r border-foreground bg-foreground p-10 text-background">
           <div>
             <div className="flex items-center gap-3">
@@ -114,7 +107,6 @@ export function Login({ info, onDone }: { info: AppInfo; onDone: () => Promise<v
           </ul>
         </div>
 
-        {/* Connexion */}
         <div className="flex flex-col p-10">
           {done ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">

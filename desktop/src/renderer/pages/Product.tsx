@@ -30,7 +30,6 @@ interface ProductPage {
   } | null;
 }
 
-/** Variante conseillée pour ce PC : la plus précise qui tient sur la carte graphique, sinon en mémoire. */
 function bestVariant(variants: NonNullable<ProductPage["localPackage"]>["variants"], vram: number | null, ram: number) {
   const bySize = [...variants].sort((a, b) => Number(b.sizeBytes) - Number(a.sizeBytes));
   return (vram ? bySize.find((v) => v.minVramGb != null && v.minVramGb <= vram * 0.9) : undefined) ?? bySize.find((v) => (v.minRamGb ?? (Number(v.sizeBytes) / 2 ** 30) * 1.2) <= ram * 0.7) ?? bySize[bySize.length - 1];
@@ -57,7 +56,6 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
     call<ProductPage>("catalog:product", { slug }).then(setP, (e) => setError(errorText(e)));
   }, [slug]);
 
-  // Le paiement n'est accordé qu'après finalisation de la transaction sur Solana : on interroge le serveur.
   useEffect(() => {
     if (!payment || payment.order.status === "PAID" || polling.current) return;
     polling.current = true;
@@ -70,7 +68,6 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
           setStatus(o.status);
           if (o.status !== "PENDING") break;
         } catch {
-          /* réessai au tour suivant */
         }
       }
       polling.current = false;

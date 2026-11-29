@@ -8,7 +8,6 @@ import { THEME_COOKIE } from "@/i18n/server";
 
 const schema = z.object({ locale: z.enum(LOCALES).optional(), theme: z.enum(["dark", "light"]).optional() });
 
-/** POST /api/v1/preferences — { locale?, theme? } : langue et thème de l'interface. */
 export const POST = route(async (req) => {
   assertSameOrigin(req);
   const parsed = schema.safeParse(await readJson(req));

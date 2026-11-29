@@ -77,14 +77,12 @@ export async function makePlan(productId: string, over: Partial<Parameters<typeo
   });
 }
 
-/** Wallet de test : vraie paire de clés ed25519 (comme Phantom), signature de messages en base58. */
 export function makeWallet() {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const address = new PublicKey(publicKey.export({ format: "der", type: "spki" }).subarray(-32)).toBase58();
   return { address, sign: (message: string) => bs58.encode(edSign(null, Buffer.from(message, "utf8"), privateKey)) };
 }
 
-/** Connexion complète par wallet (défi + signature) ; renvoie la session ouverte. */
 export async function walletLogin(wallet = makeWallet(), ctx: { clientKey: string } = { clientKey: `k-${uid()}` }) {
   const { walletChallenge, walletSignIn } = await import("@/server/auth/service");
   const c = await walletChallenge(wallet.address, ctx);

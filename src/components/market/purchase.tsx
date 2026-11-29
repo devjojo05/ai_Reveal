@@ -19,11 +19,6 @@ export interface PlanView {
 
 const CRYPTO = ["SOL", "USDC"];
 
-/**
- * Achat d'une offre : choix du moyen de paiement (selon la devise), quantité
- * pour le paiement à l'usage, code promo. Rien n'est simulé : la commande est
- * créée côté serveur puis l'utilisateur est envoyé vers * vers la page de paiement Solana.
- */
 export function PurchasePanel({
   plan,
   label,
@@ -48,7 +43,6 @@ export function PurchasePanel({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const crypto = CRYPTO.includes(plan.currency);
-  // Paiements uniquement en crypto : SOL ou USDC sur Solana.
   const provider = plan.kind === "FREE" ? "FREE" : "SOLANA";
   const ready = provider === "FREE" || (crypto && solanaReady);
 

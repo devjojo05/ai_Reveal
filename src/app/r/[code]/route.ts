@@ -3,11 +3,6 @@ import { REF_COOKIE, recordClick } from "@/server/affiliate/affiliate";
 import { env } from "@/server/env";
 import { safeNext } from "@/lib/safe-next";
 
-/**
- * Lien de parrainage : /r/CODE?to=/p/mon-ia
- * Mémorise le code 30 jours (cookie) puis redirige. Le parrainage n'est
- * attribué qu'à l'inscription d'un NOUVEAU compte.
- */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
   const res = NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get("to"), "/"), env().APP_URL));

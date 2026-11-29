@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 
 export interface Point {
   date: string;
-  /** Valeur pour la géométrie uniquement (unités majeures) ; l'affichage utilise `label`. */
   value: number;
   label: string;
   sales: number;
@@ -13,7 +12,6 @@ export interface Point {
 const H = 220;
 const PAD = { top: 20, right: 8, bottom: 26, left: 48 };
 
-/** Graduations « propres » (1, 2, 5 × 10^n). */
 function niceTicks(max: number, count = 4): number[] {
   if (max <= 0) return [0];
   const raw = max / count;
@@ -25,16 +23,11 @@ function niceTicks(max: number, count = 4): number[] {
 
 const compact = (n: number) => (n >= 10_000 ? new Intl.NumberFormat(undefined, { notation: "compact" }).format(n) : new Intl.NumberFormat().format(n));
 
-/** Colonne à haut arrondi (4 px), base carrée posée sur l'axe. */
 function columnPath(x: number, y: number, w: number, h: number) {
   const r = Math.min(4, w / 2, h);
   return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
 }
 
-/**
- * Chiffre d'affaires quotidien : une seule série (pas de légende : le titre la
- * nomme), info-bulle au survol et au clavier, tableau des données disponible.
- */
 export function RevenueChart({ data, title, tableLabel, salesLabel }: { data: Point[]; title: string; tableLabel: string; salesLabel: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
@@ -75,7 +68,6 @@ export function RevenueChart({ data, title, tableLabel, salesLabel }: { data: Po
           const bh = Math.max(0, y(0) - y(d.value));
           return (
             <g key={d.date}>
-              {/* Zone de survol plus large que la colonne. */}
               <rect
                 x={PAD.left + i * slot}
                 y={PAD.top}

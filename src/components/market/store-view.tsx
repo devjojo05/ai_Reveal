@@ -9,7 +9,6 @@ import { ProductGrid, ProductLogo } from "./product-card";
 import { Badge } from "@/components/ui/primitives";
 import { Container, Empty } from "@/components/ui/kit";
 
-/** Boutique d'un créateur : identité visuelle, présentation, catalogue, promotions. */
 export async function StoreView({ creatorId }: { creatorId: string }) {
   const [{ t, locale }, creator] = await Promise.all([
     getDictionary(),
@@ -28,7 +27,6 @@ export async function StoreView({ creatorId }: { creatorId: string }) {
   ]);
   return (
     <div>
-      {/* Bannière du créateur, ou quadrillage fin noir et blanc par défaut. */}
       <div
         className={`relative h-40 border-b sm:h-56 ${creator.bannerUrl ? "" : "grid-lines"}`}
         style={creator.bannerUrl ? { background: `center / cover no-repeat url(${JSON.stringify(creator.bannerUrl)})` } : undefined}

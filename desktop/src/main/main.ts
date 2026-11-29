@@ -26,26 +26,17 @@ import { assertSecureUrl, hardenProcess, hardenSessions, isOpenableUrl, renderer
 
 declare const __APP_VERSION__: string;
 
-/**
- * ai_Reveal pour le bureau. Fenêtre principale sans accès au système (bac à sable, isolation du
- * contexte) : toutes les opérations passent par des canaux validés du processus principal.
- */
-
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: "aimpkg", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
-// Tests automatisés : dossier de données séparé (jamais celui de l'utilisateur).
-// Dossier de données conservé sous l'ancien nom de l'app : renommer l'app ne fait perdre ni la
-// connexion, ni les IA installées, ni les modèles téléchargés.
 app.setPath("userData", process.env.AIMARKET_USER_DATA || path.join(app.getPath("appData"), "AI MARKET"));
 
 hardenProcess();
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
-// Diagnostic : rapports de plantage conservés sur ce PC uniquement (jamais envoyés), erreurs du processus principal journalisées.
 crashReporter.start({ uploadToServer: false });
 function logMain(kind: string, e: unknown) {
   try {
@@ -55,7 +46,6 @@ function logMain(kind: string, e: unknown) {
 ${e.stack}` : String(e)}
 `);
   } catch {
-    /* journal indisponible */
   }
 }
 process.on("uncaughtException", (e) => logMain("uncaughtException", e));
@@ -90,15 +80,12 @@ function createWindow() {
       webviewTag: false,
       navigateOnDragDrop: false,
       spellcheck: false,
-      // App installée : pas d'outils de développement.
       devTools: !app.isPackaged || process.env.AIMARKET_ALLOW_DEBUG === "1",
     },
   });
   win.once("ready-to-show", () => win?.show());
   void win.loadURL("app://bundle/index.html");
 }
-
-/* ─── Canaux ───────────────────────────────────────────────────────── */
 
 const handlers: Partial<Record<Channel, (payload: unknown) => Promise<unknown>>> = {};
 const handle = <T extends z.ZodType>(channel: Channel, schema: T, fn: (p: z.infer<T>) => Promise<unknown>) => {
@@ -117,9 +104,8 @@ handle("app:info", none, async (): Promise<AppInfo> => {
 });
 
 handle("app:open", z.object({ url: z.string().url().max(2000) }), async ({ url }) => {
-  // Uniquement les pages du serveur (signature du wallet, paiement) et l'explorateur Solana.
   if (!isOpenableUrl(url, store.getServer())) throw new Error("url_not_allowed");
-  if (process.env.AIMARKET_NO_EXTERNAL === "1") return { ok: true, skipped: true }; // tests automatisés
+  if (process.env.AIMARKET_NO_EXTERNAL === "1") return { ok: true, skipped: true };
   await shell.openExternal(url);
   return { ok: true };
 });
@@ -128,7 +114,6 @@ handle("auth:start", none, async () => startLogin((r) => send("auth:done", r)));
 handle("auth:cancel", none, async () => (cancelLogin(), { ok: true }));
 handle("auth:logout", none, async () => {
   await closeAllSessions();
-  // La clé est révoquée sur le serveur, pas seulement oubliée sur ce PC.
   await api().post("/api/v1/me/api-key/revoke").catch(() => null);
   logout();
   return { ok: true };
@@ -175,7 +160,6 @@ handle("library:install", z.object({ packageId: z.string().max(40) }), async ({ 
   void install(packageId, manifest, { server: store.getServer(), apiKey: store.getApiKey()! }, wanted).then(() => send("library:changed", {}));
   return { ok: true };
 });
-// Choix d'une autre variante : seule celle-ci sera téléchargée (l'ancienne est supprimée après).
 handle("library:selectVariant", z.object({ packageId: z.string().max(40), fileId: z.string().max(40) }), async ({ packageId, fileId }) => {
   const p = store.packages()[packageId];
   if (!p) throw new Error("not_in_library");
@@ -192,9 +176,6 @@ handle("library:remove", z.object({ packageId: z.string().max(40) }), async ({ p
   return { ok: true };
 });
 
-/* ─── Exécution locale ─────────────────────────────────────────────── */
-
-/** Sessions d'exécution : IA installées, ou essai d'un modèle par son développeur (packageId null). */
 const runSessions = new Map<string, { packageId: string | null; runtime: "LLAMA_CPP" | "WEB" }>();
 
 handle("run:start", z.object({ packageId: z.string().max(40) }), async ({ packageId }) => {
@@ -205,7 +186,6 @@ handle("run:start", z.object({ packageId: z.string().max(40) }), async ({ packag
   send("run:status", { sessionId, packageId, phase: "licence" });
   const { key, licence } = await contentKeyFor(packageId);
   send("run:status", { sessionId, packageId, phase: "decrypt", done: 0, total: 1 });
-  // Seuls les fichiers de la variante choisie sont déchiffrés.
   const wanted = await wantedFiles(manifest, packageId);
   if (![...wanted].every((id) => p.files[id]?.done)) throw new Error("not_installed");
   const dir = await decryptPackage(packageId, manifest, key, (done, total) => send("run:status", { sessionId, packageId, phase: "decrypt", done, total }), wanted);
@@ -233,7 +213,6 @@ handle("run:start", z.object({ packageId: z.string().max(40) }), async ({ packag
 });
 
 const inputSchema = z.unknown().refine((v) => v === undefined || JSON.stringify(v).length <= 30 * 1024 * 1024, "input_too_large");
-/** Réglages de l'utilisateur : bornés ici, puis appliqués seulement s'ils sont autorisés par le paquet. */
 const paramsSchema = z
   .object({
     temperature: z.number().min(0).max(2).optional(),
@@ -278,10 +257,7 @@ async function closeAllSessions() {
   await purgeAllRuntime();
 }
 
-/* ─── Publication ──────────────────────────────────────────────────── */
-
 const pickedFiles = new Set<string>();
-/** Fichier de modèle utilisable par la publication : choisi, déposé, ou déjà dans « Mes modèles ». */
 const allowedModel = (abs: string) => pickedFiles.has(abs) || listPersonal().some((m) => path.resolve(m.path) === abs);
 const pickedFolders = new Set<string>();
 
@@ -292,11 +268,6 @@ handle("studio:pickFile", none, async () => {
   if (file) pickedFiles.add(path.resolve(file));
   return file;
 });
-// Plusieurs fichiers GGUF : variantes d'un même modèle (quantifications).
-/**
- * Tests automatisés de l'app NON installée uniquement : fichiers « choisis » sans boîte de dialogue
- * (AIMARKET_TEST_PICK, chemins séparés par « ; »). Ignoré par l'app installée.
- */
 const testPick = (kind: "gguf" | "folder" = "gguf") => {
   if (app.isPackaged || !process.env.AIMARKET_TEST_PICK) return null;
   const all = process.env.AIMARKET_TEST_PICK.split(";").filter(Boolean);
@@ -322,7 +293,6 @@ handle("studio:pickFolder", none, async () => {
   return folder;
 });
 handle("studio:publish", z.object({ form: z.record(z.string(), z.unknown()) }), async ({ form }) => {
-  // L'interface ne peut faire lire que des fichiers choisis par l'utilisateur dans la boîte de dialogue.
   const models = Array.isArray(form.variants) ? (form.variants as { path?: unknown }[]).map((v) => (typeof v?.path === "string" ? path.resolve(v.path) : "")) : [];
   const folder = typeof form.folder === "string" ? path.resolve(form.folder) : null;
   if (models.some((m) => !allowedModel(m)) || (folder && !pickedFolders.has(folder))) throw new Error("path_not_picked");
@@ -336,10 +306,6 @@ handle("studio:publish", z.object({ form: z.record(z.string(), z.unknown()) }), 
   });
 });
 
-/**
- * Essai d'un modèle avant publication : le fichier choisi est chargé tel quel (non chiffré, il est
- * sur le PC du développeur) avec la configuration du formulaire. Même moteur que chez les acheteurs.
- */
 const tryConfig = z
   .object({
     contextSize: z.number().int().min(512).max(262_144).optional(),
@@ -369,15 +335,10 @@ handle("studio:inspect", z.object({ path: z.string().max(1000) }), async ({ path
 handle("studio:versions", z.object({ productId: z.string().max(40) }), async ({ productId }) => api().get(`/api/v1/studio/products/${productId}/packages`));
 handle("studio:rollback", z.object({ productId: z.string().max(40), version: z.string().max(20) }), async ({ productId, version }) => api().post(`/api/v1/studio/products/${productId}/rollback`, { version }));
 
-/* ─── Confort ──────────────────────────────────────────────────────── */
-
-// Mises à jour de l'app (annonce signée par la plateforme, installateur vérifié).
 handle("app:checkUpdate", none, async () => checkForUpdate());
 handle("app:installUpdate", none, async () => installUpdate());
 handle("app:copy", z.object({ text: z.string().max(2_000_000) }), async ({ text }) => (clipboard.writeText(text), { ok: true }));
 handle("app:recent", none, async () => store.load().recent ?? []);
-
-/* ─── Modèles personnels (usage privé, sans publication) ───────────── */
 
 handle("personal:list", none, async () => listPersonal());
 handle("personal:pickFile", none, async () => {
@@ -392,7 +353,6 @@ handle("personal:addDropped", z.object({ paths: z.array(z.string().max(1000)).ma
   const added = [];
   for (const raw of paths) {
     const abs = path.resolve(raw);
-    // Uniquement des fichiers réellement déposés dans la fenêtre (enregistrés par le pont).
     if (!pickedFiles.has(abs)) throw new Error("path_not_picked");
     added.push(await addPersonalFile(abs));
   }
@@ -400,11 +360,6 @@ handle("personal:addDropped", z.object({ paths: z.array(z.string().max(1000)).ma
 });
 handle("personal:addUrl", z.object({ url: z.string().url().max(2000), sha256: z.string().regex(/^[0-9a-fA-F]{64}$/).optional() }), async ({ url, sha256 }) => downloadPersonal(url, sha256, (p) => send("personal:progress", p)));
 
-/**
- * Effacer toutes les données de cet appareil : sessions fermées, clé du compte révoquée sur le
- * serveur, appareil retiré, IA installées et modèles téléchargés supprimés, réglages remis à zéro.
- * Les fichiers de l'utilisateur ajoutés à « Mes modèles » restent à leur place.
- */
 handle("app:wipe", z.object({ confirm: z.literal(true) }), async () => {
   await closeAllSessions();
   const deviceId = store.getDevice()?.id;
@@ -424,21 +379,17 @@ handle("personal:start", z.object({ id: z.string().uuid(), contextSize: z.number
   const m = listPersonal().find((x) => x.id === id);
   if (!m) throw new Error("model_missing");
   const sessionId = randomUUID();
-  // Votre propre modèle : tous les réglages vous sont ouverts.
   const config = { contextSize: contextSize ?? 4096, temperature: 0.7, userAdjustable: ["temperature", "topP", "topK", "minP", "repeatPenalty", "maxTokens", "seed", "systemPrompt"] as const };
   const info = await openLlama(sessionId, m.path, { ...config, userAdjustable: [...config.userAdjustable] });
   runSessions.set(sessionId, { packageId: null, runtime: "LLAMA_CPP" });
-  pickedFiles.add(path.resolve(m.path)); // publiable ensuite depuis l'onglet Publier
+  pickedFiles.add(path.resolve(m.path));
   store.touchRecent(`personal:${id}`, m.name);
   return { sessionId, runtime: "LLAMA_CPP", io: { input: "messages", output: "text" }, info, ui: runUi({ ...config, userAdjustable: [...config.userAdjustable] }) };
 });
 
-/* ─── Publication d'un projet existant (dossier avec aimarket.json) ── */
-
 handle("studio:pickProject", z.object({ folder: z.string().max(1000).optional() }), async ({ folder: dropped }) => {
   let folder: string | null;
   if (dropped) {
-    // Dossier glissé dans la fenêtre : seulement s'il a été enregistré par le pont.
     if (!pickedFolders.has(path.resolve(dropped))) throw new Error("path_not_picked");
     folder = dropped;
   } else {
@@ -448,7 +399,7 @@ handle("studio:pickProject", z.object({ folder: z.string().max(1000).optional() 
   }
   if (!folder) return null;
   const abs = path.resolve(folder);
-  const m = await loadManifest(abs); // erreurs du manifeste renvoyées telles quelles
+  const m = await loadManifest(abs);
   pickedFolders.add(abs);
   return { folder: abs, name: m.name, version: m.version, runtime: m.local ? m.local.runtime : "connecteur", plans: m.plans.length };
 });
@@ -469,7 +420,6 @@ handle("studio:publishProject", z.object({ folder: z.string().max(1000), submit:
 handle("devices:list", none, async () => api().get("/api/v1/devices"));
 handle("devices:revoke", z.object({ id: z.string().max(40) }), async ({ id }) => api().request("DELETE", `/api/v1/devices/${id}`));
 
-/** Erreurs renvoyées à l'interface : un code et un message lisible, jamais une pile d'appels. */
 function toClientError(e: unknown) {
   if (e instanceof ApiError) return { code: e.code, message: describeError(e) };
   if (e instanceof z.ZodError) return { code: "invalid_request", message: "Requête invalide" };
@@ -478,7 +428,6 @@ function toClientError(e: unknown) {
 }
 
 ipcMain.handle("invoke", async (event, channel: unknown, payload: unknown) => {
-  // Seule la page de l'app (cadre principal, servi par app://bundle) peut appeler le processus principal.
   if (!win || event.sender.id !== win.webContents.id || event.senderFrame !== win.webContents.mainFrame || !event.senderFrame?.url.startsWith("app://bundle/")) {
     return { ok: false, error: { code: "forbidden", message: "forbidden" } };
   }
@@ -490,7 +439,6 @@ ipcMain.handle("invoke", async (event, channel: unknown, payload: unknown) => {
   }
 });
 
-// Fichiers glissés dans la fenêtre : chemins obtenus par le pont à partir des vrais fichiers déposés.
 ipcMain.handle("dropped", async (event, paths: unknown) => {
   if (!win || event.sender.id !== win.webContents.id || event.senderFrame !== win.webContents.mainFrame) return [];
   if (!Array.isArray(paths)) return [];
@@ -520,7 +468,6 @@ app.whenReady().then(async () => {
   await purgeAllRuntime();
   if (!store.clockRolledBack()) store.observeTime(Date.now());
   hardenSessions(() => store.getServer());
-  // L'interface est servie depuis le paquet de l'app uniquement, avec sa politique de contenu.
   protocol.handle("app", async (req) => {
     const url = new URL(req.url);
     if (url.hostname !== "bundle") return new Response("", { status: 404 });

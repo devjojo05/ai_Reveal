@@ -7,16 +7,8 @@ import { isDevicePublicKey, keyContext, sealForDevice } from "@/lib/packages/sea
 import { signDocument, type Licence } from "@/lib/packages/signing";
 import { PackageError, requireSigningKey, storagePath } from "./common";
 
-/**
- * Bibliothèque de l'acheteur (app de bureau) : appareils, IA locales possédées, remise des clés.
- * Une licence signée permet l'usage hors ligne jusqu'à `validUntil` (30 jours au plus, ou la fin
- * de l'abonnement) ; l'app la renouvelle quand elle est en ligne. Un remboursement ou un abonnement
- * échu empêche le renouvellement.
- */
-
 export const MAX_DEVICES = 3;
 export const LICENCE_MAX_DAYS = 30;
-/** Un abonnement terminé reste visible (et ses fichiers conservés) ce nombre de jours, pour être renouvelé. */
 export const RENEW_GRACE_DAYS = 60;
 
 const deviceSchema = z.object({
@@ -56,11 +48,9 @@ async function activeEntitlement(userId: string, productId: string) {
     where: { userId, productId, revokedAt: null, startsAt: { lte: now }, OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
     include: { plan: { select: { name: true, kind: true, interval: true } } },
   });
-  // Une licence permanente avant tout ; sinon celle qui dure le plus longtemps.
   return list.sort((a, b) => (a.endsAt === null ? -1 : b.endsAt === null ? 1 : b.endsAt.getTime() - a.endsAt.getTime()))[0] ?? null;
 }
 
-/** IA locales possédées (ou publiées par l'utilisateur), avec le manifeste signé de la version active. */
 export async function getLibrary(userId: string) {
   const now = new Date();
   const graceStart = new Date(now.getTime() - RENEW_GRACE_DAYS * 86_400_000);
@@ -87,7 +77,6 @@ export async function getLibrary(userId: string) {
     items: products.map((p) => {
       const ents = entitlements.filter((e) => e.productId === p.id);
       const active = ents.filter((e) => e.endsAt === null || e.endsAt > now);
-      // L'accès le plus durable d'abord ; à défaut, le dernier terminé (pour proposer le renouvellement).
       const best = [...(active.length ? active : ents)].sort((a, b) => (a.endsAt === null ? -1 : b.endsAt === null ? 1 : b.endsAt.getTime() - a.endsAt.getTime()))[0];
       const pkg = p.activeVersion?.package?.status === "APPROVED" ? p.activeVersion.package : null;
       return {
@@ -110,7 +99,6 @@ export async function getLibrary(userId: string) {
   };
 }
 
-/** Clé de contenu chiffrée pour l'appareil + licence signée. */
 export async function issueKey(userId: string, deviceId: string, packageId: string) {
   const { key: signingKey } = requireSigningKey();
   const limit = await rateLimit(`key:${deviceId}`, 60, 3_600_000);
@@ -140,7 +128,6 @@ export async function issueKey(userId: string, deviceId: string, packageId: stri
   return { sealedKey: sealForDevice(contentKey, device.publicKey, keyContext(packageId, deviceId)), licence: signed };
 }
 
-/** Accès à un fichier hébergé par la plateforme : acheteur avec un droit actif, ou créateur du produit. */
 export async function fileForDownload(userId: string, fileId: string) {
   const file = await db.packageFile.findUnique({ where: { id: fileId }, include: { package: { include: { product: { include: { creator: true } } } } } });
   if (!file) throw new PackageError("file_not_found", 404);

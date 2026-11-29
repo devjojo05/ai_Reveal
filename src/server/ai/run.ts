@@ -25,20 +25,11 @@ export class RunError extends Error {
 export interface RunActor {
   userId: string;
   apiKeyId?: string;
-  /** Limite de requêtes par minute (clé API) ; 30 par défaut en session. */
   perMinute?: number;
 }
 
 export type RunMode = "paid" | "playground" | "owner_test";
 
-/**
- * Exécute une IA publiée pour un utilisateur :
- *  1. contrôle d'accès (droit payant/gratuit, démonstration limitée, ou test du créateur) ;
- *  2. limitation de débit ;
- *  3. réservation atomique d'une unité (quota ou crédit), rendue si l'appel échoue ;
- *  4. appel du connecteur avec délai maximal ;
- *  5. journalisation de l'usage et du coût réel (sans stocker le contenu).
- */
 export async function runProduct(productId: string, actor: RunActor, rawInput: unknown, mode: RunMode = "paid") {
   const parsed = runInputSchema.safeParse(rawInput);
   if (!parsed.success) throw new RunError(parsed.error.issues[0]?.message ?? "invalid_input", 422);
@@ -123,7 +114,6 @@ export async function runProduct(productId: string, actor: RunActor, rawInput: u
     throw new RunError(code, err instanceof ConnectorError ? err.status : 502);
   }
 
-  // Un connecteur peut facturer plusieurs unités (ex. images multiples) : on débite le complément.
   if (reservation && result.usage.units > 1) {
     const extra = await reserveUnits(actor.userId, product.id, result.usage.units - 1);
     if (!extra) result.usage.units = 1;

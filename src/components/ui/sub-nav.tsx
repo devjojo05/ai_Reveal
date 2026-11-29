@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-/** Navigation secondaire (onglets) d'un espace : tableau de bord, Studio, administration. */
 export function SubNav({ items }: { items: { href: string; label: string; exact?: boolean }[] }) {
   const path = usePathname();
   return (

@@ -30,7 +30,6 @@ export function Settings({ nav }: { nav: Nav }) {
     }
   };
 
-  // Ce que l'app protège sur ce PC : affiché clairement, sans jargon.
   const checks: [boolean, string, string][] = [
     [info.signingConfigured, t("IA signées par la plateforme", "AI signed by the platform"), t("L'app n'exécute que des paquets signés et refuse tout fichier modifié.", "The app only runs signed packages and refuses any modified file.")],
     [info.encryptionAvailable, t("Clés protégées par Windows", "Keys protected by Windows"), t("La clé de votre compte et celle de cet appareil sont chiffrées par le système.", "Your account key and this device's key are encrypted by the system.")],

@@ -9,7 +9,6 @@ import { resolveLocalFiles, syncLocalVersion, type LocalExtras, type ResolvedLoc
 import { human, inspectGguf } from "./inspect";
 import type { ModelSummary } from "../../src/lib/packages/gguf";
 
-/** État local du projet (.aimarket/state.json) : identifiants côté serveur, fichiers déjà envoyés. */
 export interface ProjectState {
   url?: string;
   productId?: string;
@@ -52,7 +51,6 @@ export interface VersionPackage {
 export interface Version { id: string; version: string; status: string; connectorId: string | null; config: Record<string, unknown>; package: VersionPackage | null }
 export interface Product { id: string; slug: string; name: string; status: string; delivery: string; rejectionReason: string | null; activeVersionId: string | null; versions: Version[]; plans: Plan[] }
 
-/** Comparaison stable de deux configurations (clés triées, valeurs absentes ignorées). */
 export function sameConfig(a: Record<string, unknown>, b: Record<string, unknown>) {
   const norm = (o: Record<string, unknown>) => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "").sort(([x], [y]) => x.localeCompare(y))));
   return norm(a) === norm(b);
@@ -110,15 +108,10 @@ export interface Prepared {
   secret?: string;
   localFiles?: ResolvedLocalFile[];
   localExtras?: LocalExtras;
-  /** En-têtes des modèles GGUF lus sur le disque (affichés par validate). */
   models?: { path: string; summary: ModelSummary & { sizeBytes: number } }[];
   warnings?: string[];
 }
 
-/**
- * Vérifications locales, sans réseau : textes « file: », limites du serveur, images, secret,
- * fichiers du modèle. Utilisé par validate et avant chaque deploy.
- */
 export async function prepare(dir: string, m: Manifest): Promise<Prepared> {
   const issues: string[] = [];
   const text = async (label: string, value: string | undefined, min: number, max: number) => {
@@ -189,7 +182,6 @@ export async function prepare(dir: string, m: Manifest): Promise<Prepared> {
       issues.push("local.config.jsonSchema : le schéma doit décrire un objet ou un tableau (type « object » ou « array »)");
     }
   }
-  // IA locale : contrôles faits sur votre PC avant tout envoi (mêmes règles que la vérification du serveur).
   const models: NonNullable<Prepared["models"]> = [];
   const warnings: string[] = [];
   if (m.local?.runtime === "llama.cpp" && localFiles) {
@@ -213,7 +205,6 @@ export async function prepare(dir: string, m: Manifest): Promise<Prepared> {
       const ctx = m.local.config.contextSize;
       if (ctx && x.summary.contextLength && ctx > x.summary.contextLength) issues.push(`local.config.contextSize : ${ctx} dépasse le contexte du modèle (${x.summary.contextLength}).\n      → Mettez au plus "contextSize": ${x.summary.contextLength}`);
     }
-    // Le chiffrement écrit une copie de chaque fichier dans .aimarket/build : il faut la place.
     const total = localFiles.reduce((n, f) => n + f.size, 0);
     const free = await import("node:fs/promises").then((fs) => fs.statfs(dir)).then((st) => st.bavail * st.bsize).catch(() => null);
     if (free !== null && free < total + 512 * 1024 * 1024) issues.push(`espace disque insuffisant : le chiffrement a besoin de ${human(total)} libres dans ${dir} (${human(free)} disponibles).\n      → Libérez de la place, ou déplacez le projet sur un autre disque.`);
@@ -226,11 +217,9 @@ export interface DeployOptions {
   dir: string;
   submit: boolean;
   dryRun: boolean;
-  /** IA locale : ne pas attendre la fin des contrôles automatiques. */
   noWait?: boolean;
 }
 
-/** Connecteur d'une IA exécutée par la plateforme (le secret n'est renvoyé que s'il a changé). */
 async function syncConnector(api: Api, m: Manifest, state: ProjectState, secret: string | undefined, report: Reporter) {
   const c = m.connector!;
   let providerId: string | undefined;
@@ -244,7 +233,6 @@ async function syncConnector(api: Api, m: Manifest, state: ProjectState, secret:
   const connectorName = c.name ?? `${m.name} · ${c.kind}`.slice(0, 60);
   const connectors = await api.get<Connector[]>("/api/v1/studio/connectors");
   const current = state.connectorId ? connectors.find((x) => x.id === state.connectorId) : undefined;
-  // Même type (et même fournisseur partenaire) : mise à jour ; sinon un nouveau connecteur (et donc une nouvelle version).
   const reusable = current && current.kind === c.kind && (c.kind !== "PLATFORM_PROVIDER" || state.connectorProvider === c.provider);
   if (current && reusable) {
     await api.patch(`/api/v1/studio/connectors/${current.id}`, {
@@ -266,7 +254,6 @@ async function syncConnector(api: Api, m: Manifest, state: ProjectState, secret:
   state.secretHash = secretHash;
 }
 
-/** Version d'une IA exécutée par la plateforme : configuration figée par numéro de version. */
 async function syncRemoteVersion(api: Api, m: Manifest, product: Product, state: ProjectState, systemPrompt: string | undefined, report: Reporter) {
   const config = { systemPrompt, model: m.config.model, maxTokens: m.config.maxTokens, temperature: m.config.temperature };
   const existing = product.versions.find((v) => v.version === m.version);
@@ -298,7 +285,6 @@ export async function deploy(api: Api, m: Manifest, opts: DeployOptions, report:
     delete state.uploads;
   }
 
-  // Tout est vérifié localement avant le premier envoi.
   const prepared = await prepare(dir, m);
   for (const w of prepared.warnings ?? []) report.warn(w);
   if (opts.dryRun) {
@@ -307,7 +293,6 @@ export async function deploy(api: Api, m: Manifest, opts: DeployOptions, report:
   }
   const local = Boolean(m.local);
 
-  // 1. Boutique
   const me = await api.get<Me>("/api/v1/me");
   if (!me.roles.includes("CREATOR")) {
     if (!m.store) throw new ManifestError(['ce compte n\'a pas encore de boutique : ajoutez "store": { "handle": "…", "name": "…" } à aimarket.json']);
@@ -315,7 +300,6 @@ export async function deploy(api: Api, m: Manifest, opts: DeployOptions, report:
     report.ok(`boutique ouverte : /@${m.store.handle}`);
   }
 
-  // 2. Images
   const logoUrl = m.logo ? await uploadImage(api, dir, state, m.logo, report) : undefined;
   const media = [];
   for (const item of m.media) {
@@ -324,7 +308,6 @@ export async function deploy(api: Api, m: Manifest, opts: DeployOptions, report:
     media.push({ kind, url: kind === "VIDEO" ? o.src : await uploadImage(api, dir, state, o.src, report), alt: "alt" in o ? o.alt : undefined });
   }
 
-  // 3. Catégorie
   let categoryId: string | null = null;
   if (m.category) {
     const cats = await api.request<Category[]>("GET", "/api/v1/categories", undefined, { auth: false });
@@ -333,10 +316,8 @@ export async function deploy(api: Api, m: Manifest, opts: DeployOptions, report:
     categoryId = cat.id;
   }
 
-  // 4. Connecteur (IA exécutée par la plateforme)
   if (!local) await syncConnector(api, m, state, prepared.secret, report);
 
-  // 5. Fiche
   const productBody = {
     name: m.name, tagline: m.tagline, description: prepared.description, type: m.type, categoryId, logoUrl: logoUrl ?? null,
     features: m.features, tags: m.tags, documentation: prepared.documentation ?? null,
@@ -361,7 +342,6 @@ export async function deploy(api: Api, m: Manifest, opts: DeployOptions, report:
   await saveState(dir, { ...state, url: api.base });
   product = await api.get<Product>(`/api/v1/studio/products/${state.productId}`);
 
-  // 6. Version : configuration figée (plateforme) ou paquet chiffré (local)
   let packageStatus: string | null = null;
   if (local) {
     packageStatus = await syncLocalVersion(api, { dir, m, product, files: prepared.localFiles!, systemPrompt: prepared.systemPrompt, extras: prepared.localExtras, wait: !opts.noWait }, report);
@@ -369,7 +349,6 @@ export async function deploy(api: Api, m: Manifest, opts: DeployOptions, report:
     await syncRemoteVersion(api, m, product, state, prepared.systemPrompt, report);
   }
 
-  // 7. Offres (associées par nom ; celles retirées du manifeste sont désactivées, jamais supprimées)
   for (const [i, p] of m.plans.entries()) {
     const match = product.plans.find((x) => x.name.toLowerCase() === p.name.toLowerCase());
     if (match) await api.patch(`/api/v1/studio/products/${product.id}/plans/${match.id}`, planPayload(p, i, local));
@@ -383,10 +362,8 @@ export async function deploy(api: Api, m: Manifest, opts: DeployOptions, report:
   }
   report.step(`${m.plans.length} offre(s) synchronisée(s)`);
 
-  // 8. Médias
   await api.put(`/api/v1/studio/products/${product.id}/media`, media);
 
-  // 9. Publication
   let status = product.status;
   if (opts.submit) {
     if (status === "PUBLISHED" || status === "PENDING_REVIEW") {

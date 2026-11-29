@@ -7,11 +7,6 @@ import { sendEmail } from "../mail";
 import { env } from "../env";
 import { brand } from "@/config/brand";
 
-/**
- * Essai gratuit : accès immédiat pendant `trialDays`, sans paiement, une fois
- * par utilisateur et par produit. À la fin, l'utilisateur paie (carte ou
- * Solana) pour continuer ; sinon l'accès expire.
- */
 export async function startTrial(userId: string, planId: string) {
   const plan = await db.plan.findUnique({ where: { id: planId }, include: { product: true } });
   if (!plan || !plan.active || plan.product.status !== "PUBLISHED") throw new BillingError("plan_unavailable", 404);
@@ -42,15 +37,10 @@ export async function startTrial(userId: string, planId: string) {
   });
 }
 
-/**
- * Annulation par l'abonné : l'accès reste ouvert jusqu'à la fin de la période
- * payée, puis l'abonnement n'est pas renouvelé.
- */
 export async function cancelSubscription(userId: string, subscriptionId: string, immediately = false) {
   const sub = await db.subscription.findUnique({ where: { id: subscriptionId } });
   if (!sub || sub.userId !== userId) throw new BillingError("subscription_invalid", 404);
   if (sub.status === "CANCELED" || sub.status === "EXPIRED") return sub;
-
 
   const now = new Date();
   const updated = await db.$transaction(async (tx) => {
@@ -70,7 +60,6 @@ export async function cancelSubscription(userId: string, subscriptionId: string,
   return updated;
 }
 
-/** Réactive un abonnement dont l'annulation était programmée (avant la fin de période). */
 export async function resumeSubscription(userId: string, subscriptionId: string) {
   const sub = await db.subscription.findUnique({ where: { id: subscriptionId } });
   if (!sub || sub.userId !== userId) throw new BillingError("subscription_invalid", 404);
@@ -78,11 +67,6 @@ export async function resumeSubscription(userId: string, subscriptionId: string)
   return db.subscription.update({ where: { id: sub.id }, data: { cancelAtPeriodEnd: false, canceledAt: null } });
 }
 
-/**
- * Tâche périodique : passe en EXPIRED les abonnements arrivés à échéance et non
- * renouvelés (essais terminés, Solana prépayé non renouvelé, annulations).
- * Les abonnements sont prépayés (Solana) : l'abonné renouvelle en payant la période suivante.
- */
 export async function expireSubscriptions(now = new Date()): Promise<number> {
   const due = await db.subscription.findMany({
     where: {
@@ -96,7 +80,6 @@ export async function expireSubscriptions(now = new Date()): Promise<number> {
   return due.length;
 }
 
-/** Jours avant l'échéance où le rappel de renouvellement part. */
 export const RENEWAL_REMINDER_DAYS = 3;
 
 const reminderText = (locale: string, name: string, product: string, end: Date, link: string) => {
@@ -106,11 +89,6 @@ const reminderText = (locale: string, name: string, product: string, end: Date, 
     : { subject: `${product} : votre abonnement se termine le ${date}`, text: `Bonjour ${name},\n\nVotre abonnement à ${product} se termine le ${date}. Les paiements se font en crypto, rien n'est donc prélevé automatiquement : renouvelez dans l'app ai_Reveal (Bibliothèque → Renouveler) avant cette date pour garder votre accès.\n${link}\n\nSi vous ne souhaitez pas continuer, ignorez simplement cet e-mail.\n\n${brand.name}` };
 };
 
-/**
- * Rappels de renouvellement (worker) : abonnements prépayés qui se terminent dans
- * les 3 jours, pour les comptes ayant un e-mail vérifié. Un seul rappel par période,
- * réservé atomiquement avant l'envoi (jamais deux e-mails si deux workers tournent).
- */
 export async function sendRenewalReminders(now = new Date()): Promise<number> {
   const due = await db.subscription.findMany({
     where: {

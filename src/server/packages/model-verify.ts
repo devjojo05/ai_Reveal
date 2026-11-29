@@ -2,13 +2,6 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import type { CheckResult } from "./checks";
 
-/**
- * Vérification approfondie d'un modèle GGUF par le vrai moteur llama.cpp (scripts/verify-model.mjs),
- * dans un processus séparé : environnement sans aucun secret, délai maximal, arrêt forcé au-delà.
- * Un plantage du moteur sur ce fichier est un refus (il ferait aussi planter l'app des acheteurs) ;
- * un délai dépassé ou un moteur absent met le paquet en attente d'un administrateur.
- */
-
 export interface ModelVerifyRequest {
   modelPath: string;
   contextSize?: number;
@@ -43,7 +36,6 @@ export interface ModelVerifyOutput {
 
 export type ModelVerifier = (req: ModelVerifyRequest) => Promise<ModelVerifyOutput>;
 
-/** Variables transmises au processus de vérification : de quoi trouver Node et les pilotes, rien d'autre. */
 const SAFE_ENV = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "LANG", "REVIEW_GPU", "VULKAN_SDK", "CUDA_PATH", "LD_LIBRARY_PATH"];
 
 export function verifierEnv(): Record<string, string> {
@@ -54,7 +46,7 @@ export function verifierEnv(): Record<string, string> {
 
 export const runModelVerifier: ModelVerifier = (req) =>
   new Promise((resolve) => {
-    const script = path.join(/*turbopackIgnore: true*/ process.cwd(), "scripts", "verify-model.mjs");
+    const script = path.join( process.cwd(), "scripts", "verify-model.mjs");
     const child = spawn(process.execPath, [script], { cwd: process.cwd(), env: verifierEnv() as unknown as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let out = "";
     let err = "";
@@ -81,7 +73,6 @@ export const runModelVerifier: ModelVerifier = (req) =>
           const parsed = JSON.parse(line.slice(9)) as ModelVerifyOutput;
           return resolve(parsed);
         } catch {
-          /* sortie illisible : traitée comme un arrêt */
         }
       }
       if (timedOut) {
@@ -93,7 +84,6 @@ export const runModelVerifier: ModelVerifier = (req) =>
     child.stdin.end(JSON.stringify(req));
   });
 
-/** Délai accordé selon la taille du fichier : 5 min + 3 min par Go, 90 min au plus. */
 export function verifyTimeoutMs(sizeBytes: number) {
   return Math.min(90, 5 + 3 * Math.ceil(sizeBytes / 2 ** 30)) * 60_000;
 }

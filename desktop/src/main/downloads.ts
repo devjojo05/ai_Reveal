@@ -6,12 +6,6 @@ import type { PackageManifest } from "../../../src/lib/packages/signing";
 import * as store from "./store";
 import type { InstallState } from "../shared/ipc";
 
-/**
- * Téléchargement des fichiers chiffrés d'un paquet : reprise après coupure (Range), vérification de
- * l'empreinte signée par la plateforme. Un fichier modifié (chez l'hébergeur du développeur par
- * exemple) est refusé et supprimé.
- */
-
 type Progress = { state: InstallState; done: number; total: number; error?: string };
 const states = new Map<string, Progress>();
 const controllers = new Map<string, AbortController>();
@@ -41,10 +35,6 @@ async function sha256File(file: string): Promise<string> {
 
 export const encryptedPath = (packageId: string, fileId: string) => path.join(store.modelsDir(), packageId, `${fileId}.aimenc`);
 
-/**
- * Télécharge les fichiers voulus d'un paquet (variante choisie + fichiers communs). Les autres
- * variantes déjà présentes sont supprimées une fois l'installation terminée (place sur le disque).
- */
 export async function install(packageId: string, manifest: PackageManifest, auth: { server: string; apiKey: string }, wanted: Set<string>) {
   if (controllers.has(packageId)) return;
   const controller = new AbortController();
@@ -70,7 +60,6 @@ export async function install(packageId: string, manifest: PackageManifest, auth
       }
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(f.id)) throw new Error("manifest_invalid");
       const url = f.hosting === "PLATFORM" ? `${auth.server}/api/v1/library/files/${f.id}` : f.url!;
-      // Fichier hébergé chez le développeur : https obligatoire (adresse locale tolérée en développement).
       if (f.hosting === "EXTERNAL" && !/^https:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(url)) throw new Error("insecure_download");
       while (offset < size) {
         const res = await fetch(url, {
@@ -78,7 +67,7 @@ export async function install(packageId: string, manifest: PackageManifest, auth
           signal: controller.signal,
           redirect: "follow",
         });
-        if (offset && res.status === 200) offset = 0; // l'hébergeur ignore la reprise : on recommence
+        if (offset && res.status === 200) offset = 0;
         if (!res.ok || !res.body) throw new Error(`download_failed:${res.status}`);
         const fh = await open(part, offset ? "r+" : "w");
         try {

@@ -10,7 +10,6 @@ const toDecimal = (amount: bigint, currency: string) => {
   return d ? `${s.slice(0, -d)}.${s.slice(-d)}` : s;
 };
 
-/** Champs d'une offre tarifaire. Le serveur valide les règles (quota obligatoire, prix…). */
 export function PlanFields({ t, p }: { t: Dictionary; p?: Plan }) {
   const S = t.studio;
   const id = (k: string) => `${p?.id ?? "new"}-${k}`;

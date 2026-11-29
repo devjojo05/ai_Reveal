@@ -1,8 +1,3 @@
-/**
- * Documentation de chaque champ d'aimarket.json : utilisée pour les messages d'erreur précis de la
- * CLI (« quoi corriger, avec un exemple ») et pour l'aide dans l'éditeur (schéma JSON).
- * Les indices de tableau sont remplacés par « * » (plans.0.price → plans.*.price).
- */
 export interface FieldDoc {
   help: string;
   example?: string;

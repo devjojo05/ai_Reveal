@@ -21,15 +21,6 @@ export interface Email {
   text: string;
 }
 
-/**
- * Envoie un e-mail et journalise le résultat. Ne lève jamais d'erreur : un
- * e-mail non distribué ne doit pas annuler l'opération qui l'a déclenché
- * (l'utilisateur peut redemander l'envoi). L'appelant reçoit `delivered`.
- *
- * Sans SMTP (« Configuration requise ») : rien n'est envoyé. Hors production,
- * le corps est conservé pour la boîte de réception de développement ; en
- * production, il ne l'est jamais (il contient des liens sensibles).
- */
 export async function sendEmail(email: Email): Promise<{ delivered: boolean }> {
   const keepBody = !isProduction();
 

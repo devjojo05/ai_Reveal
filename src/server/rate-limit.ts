@@ -3,15 +3,9 @@ import { db } from "./db";
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
-  /** Secondes avant la réinitialisation de la fenêtre. */
   retryAfter: number;
 }
 
-/**
- * Limitation de débit à fenêtre fixe, atomique, stockée dans PostgreSQL
- * (partagée entre toutes les instances). Une implémentation Redis pourra
- * remplacer celle-ci sans changer la signature.
- */
 export async function rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
   const rows = await db.$queryRaw<{ count: number; expiresAt: Date }[]>`
     INSERT INTO "RateLimitBucket" ("key", "count", "windowStart", "expiresAt")
@@ -27,7 +21,6 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
   return { allowed: row.count <= limit, remaining: Math.max(0, limit - row.count), retryAfter };
 }
 
-/** Purge des compteurs expirés (à appeler périodiquement par le worker). */
 export async function purgeExpiredRateLimits(): Promise<number> {
   const { count } = await db.rateLimitBucket.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   return count;

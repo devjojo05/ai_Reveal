@@ -3,14 +3,6 @@ import path from "node:path";
 import { z } from "zod";
 import { FIELDS, fieldDoc } from "./fields";
 
-/**
- * Manifeste d'une IA : aimarket.json, à la racine du projet du développeur.
- * Les textes longs peuvent venir de fichiers : "file:README.md".
- * Les secrets ne sont JAMAIS dans le manifeste : seulement le nom de la variable
- * d'environnement qui les contient (connector.secretEnv).
- */
-
-/** Doit rester identique à PRODUCT_TYPES côté serveur (vérifié par un test). */
 export const PRODUCT_TYPES = [
   "AGENT", "CHATBOT", "LLM", "IMAGE", "VIDEO", "AUDIO", "VOICE", "CODE",
   "PRODUCTIVITY", "AUTOMATION", "API", "CUSTOM_MODEL", "ASSISTANT", "WORKFLOW",
@@ -60,25 +52,19 @@ const packagePath = z
 
 export const localFileSchema = z
   .object({
-    /** Nom dans le paquet (ce que voit le moteur ou le code de l'IA). */
     path: packagePath,
-    /** Fichier sur votre ordinateur. */
     src: z.string().min(1),
     role: z.enum(["MODEL", "CODE", "ASSET"]).optional(),
-    /** Hébergement chez vous : adresse https où vous publierez le fichier chiffré (.aimenc). */
     url: z.string().url().optional(),
   })
   .strict();
 
-/** Doit rester identique à ADJUSTABLE côté serveur : réglages que l'acheteur peut modifier dans l'app. */
 export const ADJUSTABLE = ["temperature", "topP", "topK", "minP", "repeatPenalty", "maxTokens", "seed", "systemPrompt"] as const;
 
-/** Réglages réservés aux modèles llama.cpp. */
 const LLAMA_ONLY = ["contextSize", "temperature", "maxTokens", "systemPrompt", "topP", "topK", "minP", "repeatPenalty", "seed", "stop", "userAdjustable", "presets", "jsonSchema"] as const;
 
 export const cardSchema = z
   .object({
-    /** Licence du modèle (ex. apache-2.0, mit, llama3.1, cc-by-nc-4.0) : une licence non commerciale interdit les offres payantes. */
     license: z.string().trim().min(1).max(80),
     licenseUrl: z.string().url().optional(),
     baseModel: z.string().trim().max(120).optional(),
@@ -93,7 +79,6 @@ const presetSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]{1,32}$/, "identifiant : a-z, 0-9 et - (32 caractères au plus)"),
     label: z.string().trim().min(1).max(60),
-    /** Texte ou "file:chemin". */
     systemPrompt: z.string().min(1),
     temperature: z.number().min(0).max(2).optional(),
   })
@@ -102,18 +87,14 @@ const presetSchema = z
 export const localSchema = z
   .object({
     runtime: z.enum(["llama.cpp", "web"]),
-    /** Raccourci llama.cpp : chemin du fichier .gguf. */
     model: z.string().min(1).optional(),
-    /** Plusieurs quantifications du même modèle : l'app de l'acheteur télécharge celle qui convient à son PC. */
     variants: z
       .array(z.object({ src: z.string().min(1), label: z.string().trim().min(1).max(60), path: packagePath.optional(), description: z.string().max(200).optional(), url: z.string().url().optional() }).strict())
       .min(1)
       .max(8)
       .optional(),
     files: z.array(localFileSchema).max(50).optional(),
-    /** "platform" (par défaut) ou { "baseUrl": "https://…" } : chaque fichier chiffré est attendu à baseUrl/<nom>.aimenc. */
     hosting: z.union([z.literal("platform"), z.object({ baseUrl: z.string().url() }).strict()]).default("platform"),
-    /** Fiche du modèle, affichée aux acheteurs. */
     card: cardSchema.optional(),
     config: z
       .object({
@@ -130,7 +111,6 @@ export const localSchema = z
         userAdjustable: z.array(z.enum(ADJUSTABLE)).optional(),
         presets: z.array(presetSchema).max(12).optional(),
         starters: z.array(z.string().trim().min(1).max(200)).max(6).optional(),
-        /** Réponses au format JSON imposé : objet du schéma, ou "file:schema.json". */
         jsonSchema: z.union([z.string().startsWith("file:"), z.record(z.string(), z.unknown())]).optional(),
         minRamGb: z.number().min(0).max(1024).optional(),
         minVramGb: z.number().min(0).max(256).optional(),
@@ -181,7 +161,6 @@ export const manifestSchema = z
     documentation: z.string().optional(),
     demo: z.boolean().default(true),
     api: z.boolean().default(false),
-    /** Utilisé une seule fois, si le compte n'a pas encore de boutique. */
     store: z.object({ handle: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{2,29}$/, "identifiant : 3 à 30 caractères (a-z, 0-9, -)"), name: z.string().trim().min(2).max(60) }).strict().optional(),
     connector: z
       .object({
@@ -200,7 +179,6 @@ export const manifestSchema = z
         if (c.kind === "PLATFORM_PROVIDER" && !c.provider) ctx.addIssue({ code: "custom", path: ["provider"], message: "obligatoire : identifiant du fournisseur partenaire" });
       })
       .optional(),
-    /** IA locale : téléchargée et exécutée sur le PC de l'acheteur (app de bureau). Exclusif de `connector`. */
     local: localSchema.optional(),
     version: z.string().regex(/^\d+\.\d+(\.\d+)?$/, "format : 1.0 ou 1.0.0"),
     changelog: z.string().max(5000).optional(),
@@ -257,7 +235,6 @@ export async function loadManifest(dir: string, file = MANIFEST_FILE): Promise<M
   return parseManifest(raw);
 }
 
-/** Erreur de syntaxe JSON : ligne, colonne, extrait, et la cause la plus probable. */
 function jsonErrorMessage(file: string, text: string, e: Error): string {
   const pos = /position (\d+)/.exec(e.message);
   let where = "";
@@ -269,7 +246,6 @@ function jsonErrorMessage(file: string, text: string, e: Error): string {
     const lineText = text.split("\n")[lineNo - 1] ?? "";
     where = ` (ligne ${lineNo}, colonne ${col})\n        ${lineText.trim()}`;
   }
-  // Cause la plus probable, d'après la ligne en faute (puis le fichier entier).
   const at = pos ? text.split("\n")[text.slice(0, Number(pos[1])).split("\n").length - 1] ?? "" : "";
   const hint = /,\s*,/.test(at) || /,\s*[}\]]/.test(text)
     ? "virgule en trop (deux virgules de suite, ou une virgule juste avant } ou ])"
@@ -299,7 +275,6 @@ export function parseManifest(raw: unknown): Manifest {
   return r.data;
 }
 
-/** Champ mal orthographié : le plus proche parmi les champs connus au même niveau. */
 function suggest(parent: (string | number)[], key: string): string {
   const prefix = parent.map((p) => (typeof p === "number" ? "*" : p)).join(".");
   const siblings = Object.keys(FIELDS)
@@ -315,7 +290,6 @@ function suggest(parent: (string | number)[], key: string): string {
   return best && best[1] <= Math.max(2, Math.floor(key.length / 3)) ? ` : vouliez-vous dire « ${best[0]} » ?` : " : champ inconnu";
 }
 
-/** Messages génériques de zod, en français clair. */
 function frenchIssue(m: string): string {
   if (/^Invalid input: expected string, received undefined/.test(m) || /Required/.test(m)) return "champ obligatoire manquant";
   const exp = /^Invalid input: expected (\w+), received (\w+)/.exec(m);
@@ -334,7 +308,6 @@ function frenchIssue(m: string): string {
   return m;
 }
 
-/** "file:chemin" → contenu du fichier (relatif au dossier du manifeste) ; sinon la valeur telle quelle. */
 export async function resolveText(dir: string, value: string | undefined): Promise<string | undefined> {
   if (value === undefined) return undefined;
   if (!value.startsWith("file:")) return value;
@@ -350,7 +323,6 @@ export const isRemote = (src: string) => /^https?:\/\//i.test(src) || src.starts
 
 export const decimalsOf = (currency: string) => (currency === "SOL" ? 9 : currency === "USDC" ? 6 : 2);
 
-/** Montant en unités mineures (chaîne) → décimal lisible, sans flottant. */
 export function toDecimal(minor: string | number | bigint, currency: string): string {
   const d = decimalsOf(currency);
   const s = BigInt(minor).toString().padStart(d + 1, "0");
@@ -359,7 +331,6 @@ export function toDecimal(minor: string | number | bigint, currency: string): st
   return frac ? `${whole}.${frac}` : whole;
 }
 
-/** Décimal → unités mineures (chaîne), sans flottant. */
 export function toMinor(decimal: string, currency: string): string {
   const d = decimalsOf(currency);
   const [whole = "0", frac = ""] = decimal.split(".");

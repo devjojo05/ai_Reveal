@@ -13,8 +13,6 @@ beforeAll(() => {
   process.env.PLATFORM_TREASURY_ADDRESS = Keypair.generate().publicKey.toBase58();
 });
 
-/* ─── Solana ─────────────────────────────────────────────────────── */
-
 function fakeTx(keys: string[], pre: number[], post: number[], extra: Partial<ParsedTransactionWithMeta["meta"]> = {}): ParsedTransactionWithMeta {
   return {
     slot: 1,
@@ -70,7 +68,6 @@ describe("paiements Solana", () => {
     expect(await confirmSolanaPayment(order.id, sig, final)).toEqual({ status: "paid", orderId: order.id });
     expect(await usableEntitlements(buyer.id, product.id)).toHaveLength(1);
 
-    // La même signature ne peut pas payer une autre commande.
     const other = await createOrder((await makeUser()).id, { planId: plan.id, provider: "SOLANA" });
     await prepareSolanaPayment(other.id, other.buyerId);
     expect(await confirmSolanaPayment(other.id, sig, final)).toEqual({ status: "invalid", reason: "signature_already_used" });

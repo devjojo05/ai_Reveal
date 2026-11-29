@@ -10,12 +10,6 @@ import { balancesFor } from "@/server/billing/ledger";
 import { authenticateApiKey, createApiKey, revokeApiKey } from "@/server/developers/api-keys";
 import { makeCreator, makePlan, makeProduct, makeUser } from "./factory";
 
-/**
- * Faux serveur de modèle LOCAL, utilisé uniquement par les tests : il imite
- * l'API compatible OpenAI et un serveur de créateur signé. Il permet de
- * vérifier toute la chaîne (accès, quotas, journalisation, coûts) sans appeler
- * de vrai fournisseur.
- */
 let server: Server;
 let base = "";
 const seen: { path: string; auth?: string; signature?: string; body: string }[] = [];
@@ -127,7 +121,7 @@ describe("exécution des IA", () => {
     const buyer = await customer(product.id, 10);
     for (let i = 0; i < 4; i++) await runProduct(product.id, { userId: buyer.id }, ask());
     const ev = await db.usageEvent.findFirstOrThrow({ where: { userId: buyer.id, status: "OK" } });
-    expect(ev.costMicros).toBe(10_500n); // 1000 × 3 $/M + 500 × 15 $/M = 0,0105 $
+    expect(ev.costMicros).toBe(10_500n);
     expect(seen.at(-1)!.auth).toBe("Bearer sk-platform");
 
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -135,7 +129,7 @@ describe("exécution des IA", () => {
     expect(await billInfraCostsForDay(yesterday)).toBe(1);
     expect(await billInfraCostsForDay(yesterday)).toBe(0);
     const usdc = (await balancesFor("creator", creator.id)).find((b) => b.currency === "USDC");
-    expect(usdc!.balance).toBe(-42_000n); // 4 × 10 500 µ$ = 0,042 USDC exactement, dû par le créateur
+    expect(usdc!.balance).toBe(-42_000n);
   });
 });
 

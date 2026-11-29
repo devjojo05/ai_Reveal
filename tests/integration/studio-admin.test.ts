@@ -55,7 +55,7 @@ describe("Creator Studio", () => {
     await expectStudio(submitForReview(u.id, product.id), "not_ready", "plans");
     await expectStudio(upsertPlan(u.id, product.id, null, { name: "Illimité", kind: "SUBSCRIPTION", currency: "USDC", price: "19.99", interval: "MONTH" }), "validation", "requestQuota");
     const plan = await upsertPlan(u.id, product.id, null, { name: "Pro", kind: "SUBSCRIPTION", currency: "USDC", price: "19.99", interval: "MONTH", requestQuota: 500, trialDays: 7 });
-    expect(plan.priceAmount).toBe(19_990_000n); // 19,99 USDC (6 décimales)
+    expect(plan.priceAmount).toBe(19_990_000n);
 
     const submitted = await submitForReview(u.id, product.id);
     expect(submitted.status).toBe("PENDING_REVIEW");
@@ -85,7 +85,6 @@ describe("Creator Studio", () => {
     const { product } = await makeProduct(creator.id, { status: "DRAFT" });
     await upsertPlan(user.id, product.id, null, { name: "USDC", kind: "ONE_TIME", currency: "USDC", price: "5", requestQuota: 10 });
     await expectStudio(submitForReview(user.id, product.id), "not_ready", "payoutWallet");
-    // Le wallet de réception doit être lié au compte (preuve par signature) : une adresse quelconque est refusée.
     const payout = Keypair.generate().publicKey.toBase58();
     await expectStudio(updateCreatorProfile(user.id, { payoutWallet: payout }), "validation", "payoutWallet");
     await db.walletLink.create({ data: { userId: user.id, address: payout, verifiedAt: new Date() } });
@@ -204,7 +203,6 @@ describe("administration", () => {
     await fulfillOrder(o.id, { providerRef: "pi_disp" });
     const d = await openDispute(buyer.id, o.id, "Le service ne fonctionne pas du tout.");
     const admin = await makeUser({ roles: ["SUPER_ADMIN"] });
-    // Solana : le remboursement exige la signature de la transaction de retour.
     await expect(resolveDispute(admin.id, d.id, "refund", "accordé")).rejects.toMatchObject({ code: "solana_refund_requires_signature" });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("PAID");
     await resolveDispute(admin.id, d.id, "refund", "accordé", "5sigRemboursement");
@@ -227,7 +225,6 @@ describe("compte : RGPD", () => {
     expect(u.email).toBeNull();
     expect(await db.walletLink.count({ where: { userId: s.userId } })).toBe(0);
     expect(await validateSessionToken(s.session.token)).toBeNull();
-    // Le wallet n'est plus lié : une nouvelle connexion crée un compte neuf, sans les données supprimées.
     const again = await walletLogin(s.wallet);
     expect(again.created).toBe(true);
     expect(again.userId).not.toBe(s.userId);

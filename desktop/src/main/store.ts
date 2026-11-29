@@ -2,11 +2,6 @@ import { app, safeStorage } from "electron";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-/**
- * État persistant de l'app (dossier utilisateur). Les secrets (clé API, clé privée de l'appareil)
- * sont chiffrés par le système (DPAPI sous Windows) : illisibles sur un autre compte ou une autre machine.
- */
-
 export interface InstalledPackage {
   productId: string;
   productName: string;
@@ -14,12 +9,10 @@ export interface InstalledPackage {
   runtime: "LLAMA_CPP" | "WEB";
   manifest: string;
   signature: string;
-  /** Clé de contenu chiffrée pour cet appareil (seule sa clé privée l'ouvre). */
   sealedKey?: string;
   licence?: { payload: string; signature: string };
   files: Record<string, { done: boolean }>;
   installed: boolean;
-  /** Variante choisie (fichier GGUF) quand le modèle en propose plusieurs. */
   variant?: string;
 }
 
@@ -30,13 +23,9 @@ interface Persisted {
   user?: { id: string; displayName: string; wallet: string | null; roles: string[] };
   device?: { id?: string; publicKey: string; privateKey: string };
   packages: Record<string, InstalledPackage>;
-  /** Heure la plus récente observée (licences, démarrages) : une horloge reculée est détectée. */
   clockHighWater?: number;
-  /** Modèles ajoutés par l'utilisateur pour son usage privé (non publiés, non vérifiés). */
   personalModels?: import("./personal").PersonalModel[];
-  /** Langue de l'interface (boîtes de dialogue du système comprises). */
   lang?: "fr" | "en";
-  /** IA lancées récemment (raccourcis de la bibliothèque). */
   recent?: { key: string; title: string; at: string }[];
 }
 
@@ -125,10 +114,6 @@ export function setDeviceId(id: string) {
 
 export const packages = () => load().packages;
 
-/**
- * Horloge de confiance : retient l'heure la plus récente jamais vue. Si l'heure du PC est
- * nettement antérieure (horloge reculée pour prolonger une licence hors ligne), on le signale.
- */
 export function observeTime(ms: number) {
   const s = load();
   if (!s.clockHighWater || ms > s.clockHighWater) {

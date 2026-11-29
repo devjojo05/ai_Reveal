@@ -2,11 +2,6 @@ import { apiError, authed } from "@/server/http";
 import { db } from "@/server/db";
 import { audit } from "@/server/audit";
 
-/**
- * DELETE /api/v1/me/wallets/:id — délie un wallet (signature récente du wallet exigée).
- * Refusé pour le dernier wallet (il n'y aurait plus aucun moyen de se connecter) et pour le wallet
- * qui reçoit l'argent des ventes (changez-le d'abord).
- */
 export const DELETE = authed({ elevated: true }, async ({ user, params }) => {
   const link = await db.walletLink.findUnique({ where: { id: params.id! } });
   if (!link || link.userId !== user.id) return apiError("not_found", 404);

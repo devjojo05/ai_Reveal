@@ -56,14 +56,12 @@ describe("achat unique", () => {
     const [a, b] = await Promise.all([fulfillOrder(order.id, payment), fulfillOrder(order.id, payment)]);
     expect([a.alreadyFulfilled, b.alreadyFulfilled].sort()).toEqual([false, true]);
 
-    // Paiement on-chain : la part créateur (90 %) est versée directement sur son wallet,
-    // le registre la constate puis la solde aussitôt → rien ne reste dû au créateur.
     const [bal] = await balancesFor("creator", creator.id);
     expect(bal!.balance).toBe(0n);
     expect((await db.ledgerAccount.findUniqueOrThrow({ where: { code: "platform:commission:USDC" } })).balance).toBe(200n);
     const sale = await db.ledgerTransaction.findUniqueOrThrow({ where: { idempotencyKey: `sale:${order.id}` }, include: { entries: { include: { account: true } } } });
     expect(sale.entries.find((e) => e.account.code === `creator:${creator.id}:payable:USDC`)!.amount).toBe(1800n);
-    expect(await db.ledgerTransaction.count({ where: { orderId: order.id } })).toBe(2); // vente + règlement on-chain
+    expect(await db.ledgerTransaction.count({ where: { orderId: order.id } })).toBe(2);
     expect(await db.invoice.count({ where: { orderId: order.id } })).toBe(1);
     const ents = await usableEntitlements(buyer.id, product.id);
     expect(ents).toHaveLength(1);
@@ -199,7 +197,6 @@ describe("abonnements", () => {
     await fulfillOrder(renew.id, { providerRef: "sig2" });
     const after = await db.subscription.findUniqueOrThrow({ where: { id: sub.id } });
     expect(after.currentPeriodEnd.getTime()).toBeGreaterThan(firstEnd.getTime() + 27 * 86_400_000);
-    // Solana : la part créateur est réglée on-chain, rien ne reste dû au créateur.
     expect((await balancesFor("creator", creator.id))[0]?.balance ?? 0n).toBe(0n);
     await ledgerIsBalanced();
   });
@@ -245,7 +242,7 @@ describe("remboursements et affiliation", () => {
     expect(o.referrerId).toBe(referrer.id);
     await fulfillOrder(o.id, { providerRef: "pi_ref" });
     const com = await db.affiliateCommission.findFirstOrThrow({ where: { orderId: o.id } });
-    expect(com.amount).toBe(200n); // 2 % pris sur la commission de 10 %
+    expect(com.amount).toBe(200n);
     expect((await db.ledgerAccount.findUniqueOrThrow({ where: { code: "platform:commission:USDC" } })).balance).toBe(800n);
     expect((await db.ledgerAccount.findUniqueOrThrow({ where: { code: `affiliate:${referrer.id}:payable:USDC` } })).balance).toBe(200n);
 

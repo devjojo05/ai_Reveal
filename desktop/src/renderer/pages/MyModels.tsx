@@ -9,11 +9,6 @@ import { t } from "../i18n";
 
 type Dl = { id: string; done: number; total: number; state: "downloading" | "done" | "error"; error?: string; name: string };
 
-/**
- * « Mes modèles » : vos propres fichiers GGUF, pour vous servir en privé, sans publication.
- * Trois façons de les ajouter : choisir un fichier, le glisser dans la fenêtre, ou coller un lien
- * Hugging Face. Ils ne passent pas par la vérification de la plateforme (indiqué).
- */
 export function MyModels({ nav }: { nav: Nav }) {
   const toast = useToast();
   const [list, setList] = useState<PersonalModelInfo[]>([]);
