@@ -1,0 +1,1214 @@
+// ai_Reveal — schéma de données
+//
+// Conventions :
+//  - identifiants : cuid ;
+//  - montants : BigInt en unités mineures (centimes, micro-USDC, lamports), jamais de float ;
+//  - taux : entiers en points de base (1000 = 10 %) ;
+//  - jetons/secrets : hash SHA-256 (jetons) ou chiffrement AES-256-GCM (secrets réutilisables) ;
+//  - aucune donnée personnelle ni clé API n'est jamais écrite on-chain.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═══ Phase 1 : identité, rôles, sessions ═════════════════════════════════
+
+/// « Visiteur » = pas de compte ; « Client abonné » = état dérivé (abonnement actif).
+enum Role {
+  USER
+  CREATOR
+  DEVELOPER
+  ENTERPRISE
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  /// Facultatif (reçus, rappels). L'identité du compte est le wallet (WalletLink).
+  /// Toujours stocké en minuscules.
+  email               String?    @unique
+  emailVerifiedAt     DateTime?
+  /// Hérité de l'ancienne connexion par mot de passe : plus utilisé.
+  passwordHash        String?
+  displayName         String
+  locale              String     @default("fr")
+  preferredCurrency   String     @default("EUR")
+  status              UserStatus @default(ACTIVE)
+  suspendedReason     String?
+  failedLoginCount    Int        @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  /// Secret TOTP chiffré (2FA). Activé quand totpEnabledAt est renseigné.
+  totpSecretEncrypted String?
+  totpEnabledAt       DateTime?
+  /// Hash SHA-256 des codes de secours (usage unique).
+  recoveryCodeHashes  String[]   @default([])
+  stripeCustomerId    String?    @unique
+  deletedAt           DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  roles             UserRole[]            @relation("UserRoles")
+  rolesGiven        UserRole[]            @relation("RoleGrantedBy")
+  sessions          Session[]
+  tokens            AuthToken[]
+  auditLogs         AuditLog[]
+  oauthAccounts     OAuthAccount[]
+  creator           CreatorProfile?
+  reviews           Review[]
+  favorites         Favorite[]
+  views             ViewHistory[]
+  orders            Order[]               @relation("BuyerOrders")
+  subscriptions     Subscription[]
+  entitlements      Entitlement[]
+  usageEvents       UsageEvent[]
+  apiKeys           ApiKey[]
+  devices           Device[]
+  webhooks          WebhookEndpoint[]
+  wallets           WalletLink[]
+  referralCode      ReferralCode?
+  referredBy        Referral?             @relation("Referred")
+  referrals         Referral[]            @relation("Referrer")
+  affiliateEarnings AffiliateCommission[]
+  reports           Report[]              @relation("Reporter")
+  disputes          Dispute[]             @relation("DisputeOpener")
+  invoices          Invoice[]
+  uploads           Upload[]
+}
+
+model UserRole {
+  userId      String
+  role        Role
+  grantedAt   DateTime @default(now())
+  grantedById String?
+
+  user      User  @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("RoleGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@id([userId, role])
+}
+
+model Session {
+  id            String    @id @default(cuid())
+  /// SHA-256 du jeton contenu dans le cookie.
+  tokenHash     String    @unique
+  userId        String
+  expiresAt     DateTime
+  lastSeenAt    DateTime  @default(now())
+  revokedAt     DateTime?
+  /// Session ouverte mais second facteur (2FA) pas encore validé.
+  mfaPending    Boolean   @default(false)
+  /// Fin de la période de confirmation : actions sensibles permises jusqu'à cette date (signature du wallet récente).
+  elevatedUntil DateTime?
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum AuthTokenPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  WALLET_NONCE
+  OAUTH_STATE
+}
+
+model AuthToken {
+  id        String           @id @default(cuid())
+  tokenHash String           @unique
+  userId    String?
+  purpose   AuthTokenPurpose
+  /// Données liées au jeton (ex. vérificateur PKCE OAuth, adresse de wallet).
+  payload   Json?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+}
+
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  provider          String
+  providerAccountId String
+  userId            String
+  email             String?
+  createdAt         DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model RateLimitBucket {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+}
+
+model PlatformSetting {
+  key         String   @id
+  value       Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
+enum EmailStatus {
+  SENT
+  NOT_CONFIGURED
+  FAILED
+}
+
+model EmailMessage {
+  id        String      @id @default(cuid())
+  to        String
+  subject   String
+  body      String?
+  status    EmailStatus
+  error     String?
+  createdAt DateTime    @default(now())
+
+  @@index([createdAt])
+}
+
+// ═══ Phase 2 : catalogue ═════════════════════════════════════════════════
+
+model Category {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  nameFr    String
+  nameEn    String
+  icon      String?
+  sortOrder Int       @default(0)
+  products  Product[]
+}
+
+enum ProductType {
+  AGENT
+  CHATBOT
+  LLM
+  IMAGE
+  VIDEO
+  AUDIO
+  VOICE
+  CODE
+  PRODUCTIVITY
+  AUTOMATION
+  API
+  CUSTOM_MODEL
+  ASSISTANT
+  WORKFLOW
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  UNPUBLISHED
+  SUSPENDED
+}
+
+model Product {
+  id              String          @id @default(cuid())
+  slug            String          @unique
+  creatorId       String
+  categoryId      String?
+  type            ProductType
+  status          ProductStatus   @default(DRAFT)
+  name            String
+  tagline         String
+  description     String
+  logoUrl         String?
+  features        String[]        @default([])
+  tags            String[]        @default([])
+  documentation   String?
+  /// Démonstration interactive (« Tester ») ouverte aux visiteurs connectés.
+  demoEnabled     Boolean         @default(true)
+  /// Endpoint API pour les développeurs.
+  apiEnabled      Boolean         @default(false)
+  /// Données de démonstration : affichées avec un badge, jamais présentées comme réelles.
+  isDemo          Boolean         @default(false)
+  /// REMOTE : exécutée par la plateforme (connecteur) ; LOCAL : téléchargée et exécutée sur le PC de l'acheteur.
+  delivery        ProductDelivery @default(REMOTE)
+  activeVersionId String?         @unique
+  rejectionReason String?
+  /// Résultats de la vérification automatique de la fiche (contenu, connecteur) : [{ name, status, detail }].
+  reviewChecks    Json            @default("[]")
+  featuredUntil   DateTime?
+  publishedAt     DateTime?
+  // Compteurs dénormalisés (mis à jour dans les mêmes transactions que les faits).
+  salesCount      Int             @default(0)
+  usersCount      Int             @default(0)
+  ratingSum       Int             @default(0)
+  ratingCount     Int             @default(0)
+  viewCount       Int             @default(0)
+  favoriteCount   Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  creator       CreatorProfile   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  category      Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  activeVersion ProductVersion?  @relation("ActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  versions      ProductVersion[] @relation("ProductVersions")
+  media         ProductMedia[]
+  plans         Plan[]
+  reviews       Review[]
+  favorites     Favorite[]
+  views         ViewHistory[]
+  orders        Order[]
+  subscriptions Subscription[]
+  entitlements  Entitlement[]
+  usageEvents   UsageEvent[]
+  discountCodes DiscountCode[]
+  packages      ModelPackage[]
+
+  @@index([status, publishedAt])
+  @@index([creatorId])
+  @@index([categoryId])
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+model ProductMedia {
+  id        String    @id @default(cuid())
+  productId String
+  kind      MediaKind
+  url       String
+  alt       String?
+  sortOrder Int       @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+enum VersionStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model ProductVersion {
+  id          String        @id @default(cuid())
+  productId   String
+  version     String
+  changelog   String?
+  connectorId String?
+  /// Paramètres non secrets : modèle, prompt système, température, max_tokens…
+  config      Json          @default("{}")
+  status      VersionStatus @default(DRAFT)
+  /// Vérification manuelle par l'équipe, en plus des contrôles automatiques (badge vert ; sinon orange).
+  manualVerifiedAt   DateTime?
+  manualVerifiedById String?
+  createdAt   DateTime      @default(now())
+
+  product     Product       @relation("ProductVersions", fields: [productId], references: [id], onDelete: Cascade)
+  activeFor   Product?      @relation("ActiveVersion")
+  connector   Connector?    @relation(fields: [connectorId], references: [id], onDelete: SetNull)
+  usageEvents UsageEvent[]
+  package     ModelPackage?
+
+  @@unique([productId, version])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  userId    String
+  rating    Int
+  title     String?
+  body      String
+  /// Avis vérifié : l'auteur a un droit d'accès payant ou gratuit au produit.
+  verified  Boolean  @default(false)
+  hidden    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+}
+
+model Favorite {
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+}
+
+model ViewHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  viewedAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId, viewedAt])
+}
+
+// ═══ Phases 3-4 : créateurs, boutiques, connecteurs ══════════════════════
+
+model CreatorProfile {
+  id                     String    @id @default(cuid())
+  userId                 String    @unique
+  /// Boutique : aimarket.com/@handle
+  handle                 String    @unique
+  displayName            String
+  bio                    String?
+  avatarUrl              String?
+  bannerUrl              String?
+  accentColor            String    @default("#8b6cff")
+  website                String?
+  /// Adresse Solana publique qui reçoit la part créateur (jamais de clé privée).
+  payoutWallet           String?
+  stripeAccountId        String?
+  verified               Boolean   @default(false)
+  customDomain           String?   @unique
+  customDomainToken      String?
+  customDomainVerifiedAt DateTime?
+  /// Programme d'affiliation financé par le créateur (en plus de celui de la plateforme).
+  affiliateEnabled       Boolean   @default(false)
+  affiliateBps           Int       @default(0)
+  isDemo                 Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products      Product[]
+  connectors    Connector[]
+  discountCodes DiscountCode[]
+  orders        Order[]
+  payouts       PayoutRequest[]
+}
+
+enum ConnectorKind {
+  /// OpenAI, Mistral, Groq, Together, Ollama, vLLM, LM Studio… (API compatible OpenAI)
+  OPENAI_COMPATIBLE
+  ANTHROPIC
+  /// Serveur ou GPU du créateur, appelé en HTTP signé (HMAC)
+  HTTP_WEBHOOK
+  /// Fournisseur partenaire de la plateforme (clé détenue par la plateforme)
+  PLATFORM_PROVIDER
+}
+
+model Connector {
+  id              String        @id @default(cuid())
+  creatorId       String
+  name            String
+  kind            ConnectorKind
+  baseUrl         String?
+  model           String?
+  providerId      String?
+  /// Clé API ou secret HMAC chiffré (AES-256-GCM). Jamais renvoyé au navigateur.
+  secretEncrypted String?
+  secretHint      String?
+  timeoutMs       Int           @default(60000)
+  lastTestedAt    DateTime?
+  lastTestOk      Boolean?
+  lastTestError   String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  creator  CreatorProfile   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  provider Provider?        @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  versions ProductVersion[]
+}
+
+/// Fournisseurs IA partenaires gérés par l'administration. La clé reste dans
+/// une variable d'environnement (`apiKeyEnv`), jamais en base.
+model Provider {
+  id                  String        @id @default(cuid())
+  slug                String        @unique
+  name                String
+  kind                ConnectorKind
+  baseUrl             String
+  apiKeyEnv           String
+  defaultModel        String
+  /// Coût réel en micro-USD par million de jetons.
+  inputMicrosPerMTok  BigInt        @default(0)
+  outputMicrosPerMTok BigInt        @default(0)
+  active              Boolean       @default(true)
+  createdAt           DateTime      @default(now())
+
+  connectors Connector[]
+}
+
+model DiscountCode {
+  id             String    @id @default(cuid())
+  creatorId      String
+  productId      String?
+  code           String
+  /// Réduction en pourcentage (bps) OU montant fixe — exactement l'un des deux.
+  percentBps     Int?
+  amountOff      BigInt?
+  currency       String?
+  maxRedemptions Int?
+  redemptions    Int       @default(0)
+  /// Promotion affichée sur la boutique et appliquée automatiquement.
+  autoApply      Boolean   @default(false)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+
+  creator CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  product Product?       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orders  Order[]
+
+  @@unique([creatorId, code])
+}
+
+// ═══ Phase 5 : offres, commandes, droits, registre ═══════════════════════
+
+enum PlanKind {
+  SUBSCRIPTION
+  ONE_TIME
+  USAGE
+  FREE
+}
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+model Plan {
+  id            String           @id @default(cuid())
+  productId     String
+  name          String
+  description   String?
+  kind          PlanKind
+  currency      String
+  /// Abonnement : prix par période ; unique : prix ; usage : prix par unité.
+  priceAmount   BigInt
+  interval      BillingInterval?
+  trialDays     Int              @default(0)
+  /// Unité facturée : génération, requête, minute, crédit…
+  unitName      String           @default("requête")
+  /// Usage : nombre minimal d'unités par achat de crédits.
+  minQuantity   Int              @default(1)
+  /// Quota de requêtes par période (abonnement / gratuit). Obligatoire si l'IA a un coût.
+  requestQuota  Int?
+  /// Unités/crédits inclus à l'achat ou à chaque période.
+  includedUnits BigInt           @default(0)
+  /// Licence à durée définie (jours) ; null = accès permanent.
+  licenseDays   Int?
+  seats         Int              @default(1)
+  features      String[]         @default([])
+  apiAccess     Boolean          @default(false)
+  active        Boolean          @default(true)
+  sortOrder     Int              @default(0)
+  createdAt     DateTime         @default(now())
+
+  product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orders        Order[]
+  subscriptions Subscription[]
+  entitlements  Entitlement[]
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELED
+  EXPIRED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  FREE
+  STRIPE
+  SOLANA
+}
+
+model Order {
+  id              String          @id @default(cuid())
+  buyerId         String
+  productId       String
+  planId          String
+  creatorId       String
+  subscriptionId  String?
+  kind            PlanKind
+  currency        String
+  quantity        Int             @default(1)
+  subtotal        BigInt
+  discount        BigInt          @default(0)
+  total           BigInt
+  discountCodeId  String?
+  referrerId      String?
+  status          OrderStatus     @default(PENDING)
+  provider        PaymentProvider
+  /// Identifiant chez le prestataire : session Stripe, signature Solana…
+  providerRef     String?         @unique
+  /// Clé publique de référence Solana Pay (identifie le paiement on-chain).
+  solanaReference String?         @unique
+  /// Instantané des montants attendus pour la vérification on-chain.
+  expected        Json?
+  commissionBps   Int
+  paymentFee      BigInt          @default(0)
+  networkFee      BigInt          @default(0)
+  isRenewal       Boolean         @default(false)
+  isDemo          Boolean         @default(false)
+  paidAt          DateTime?
+  refundedAt      DateTime?
+  expiresAt       DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  buyer        User                  @relation("BuyerOrders", fields: [buyerId], references: [id])
+  product      Product               @relation(fields: [productId], references: [id])
+  plan         Plan                  @relation(fields: [planId], references: [id])
+  creator      CreatorProfile        @relation(fields: [creatorId], references: [id])
+  subscription Subscription?         @relation(fields: [subscriptionId], references: [id])
+  discountCode DiscountCode?         @relation(fields: [discountCodeId], references: [id])
+  invoice      Invoice?
+  entitlements Entitlement[]
+  affiliate    AffiliateCommission[]
+  disputes     Dispute[]
+
+  @@index([buyerId, createdAt])
+  @@index([creatorId, status, paidAt])
+  @@index([status, expiresAt])
+}
+
+model Invoice {
+  id       String   @id @default(cuid())
+  /// Numéro séquentiel sans trou : AIM-2026-000001
+  number   String   @unique
+  orderId  String   @unique
+  userId   String
+  currency String
+  total    BigInt
+  lines    Json
+  /// Raison sociale/coordonnées du vendeur et de l'acheteur au moment de l'émission.
+  parties  Json
+  issuedAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+}
+
+model InvoiceCounter {
+  year  Int @id
+  value Int @default(0)
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  productId          String
+  planId             String
+  status             SubscriptionStatus
+  provider           PaymentProvider
+  /// Abonnement Stripe (renouvelé automatiquement) ; null pour Solana (renouvellement manuel prépayé).
+  providerRef        String?            @unique
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  canceledAt         DateTime?
+  /// Fin de période pour laquelle le rappel de renouvellement a été envoyé (un seul rappel par période).
+  renewalRemindedFor DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id])
+  product      Product       @relation(fields: [productId], references: [id])
+  plan         Plan          @relation(fields: [planId], references: [id])
+  orders       Order[]
+  entitlements Entitlement[]
+
+  @@index([status, currentPeriodEnd])
+  @@index([userId])
+}
+
+enum EntitlementSource {
+  FREE
+  PURCHASE
+  SUBSCRIPTION
+  ADMIN
+}
+
+/// Droit d'utiliser un produit. Toute exécution IA en consomme un (quota ou crédits).
+model Entitlement {
+  id             String            @id @default(cuid())
+  userId         String
+  productId      String
+  planId         String
+  source         EntitlementSource
+  subscriptionId String?
+  orderId        String?
+  startsAt       DateTime          @default(now())
+  /// null = permanent.
+  endsAt         DateTime?
+  /// Quota de requêtes par période (null = pas de quota, uniquement si crédits).
+  quotaLimit     Int?
+  quotaUsed      Int               @default(0)
+  periodStart    DateTime          @default(now())
+  periodEnd      DateTime?
+  /// Crédits prépayés restants (paiement à l'usage).
+  credits        BigInt            @default(0)
+  seats          Int               @default(1)
+  revokedAt      DateTime?
+  createdAt      DateTime          @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product      Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  plan         Plan          @relation(fields: [planId], references: [id])
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+  order        Order?        @relation(fields: [orderId], references: [id])
+  usageEvents  UsageEvent[]
+  keyGrants    KeyGrant[]
+
+  @@index([userId, productId])
+}
+
+enum LedgerAccountType {
+  ASSET
+  LIABILITY
+  REVENUE
+  EXPENSE
+}
+
+/// Registre comptable en partie double. Chaque écriture équilibrée débit = crédit.
+model LedgerAccount {
+  id        String            @id @default(cuid())
+  /// Ex. « platform:revenue:EUR », « creator:<id>:payable:EUR », « clearing:stripe:EUR »
+  code      String            @unique
+  type      LedgerAccountType
+  currency  String
+  ownerType String?
+  ownerId   String?
+  /// Solde dans le sens naturel du compte (débit pour actif/charge, crédit sinon).
+  balance   BigInt            @default(0)
+  createdAt DateTime          @default(now())
+
+  entries LedgerEntry[]
+
+  @@index([ownerType, ownerId])
+}
+
+enum LedgerTxKind {
+  SALE
+  REFUND
+  PAYOUT
+  INFRA_COST
+  AFFILIATE_RELEASE
+  AFFILIATE_PAYOUT
+  ADJUSTMENT
+}
+
+model LedgerTransaction {
+  id             String       @id @default(cuid())
+  /// Garantie absolue contre le double crédit : une clé = une écriture.
+  idempotencyKey String       @unique
+  kind           LedgerTxKind
+  orderId        String?
+  description    String
+  metadata       Json?
+  createdAt      DateTime     @default(now())
+
+  entries LedgerEntry[]
+
+  @@index([orderId])
+  @@index([kind, createdAt])
+}
+
+enum EntryDirection {
+  DEBIT
+  CREDIT
+}
+
+model LedgerEntry {
+  id            String         @id @default(cuid())
+  transactionId String
+  accountId     String
+  direction     EntryDirection
+  amount        BigInt
+  currency      String
+  createdAt     DateTime       @default(now())
+
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id])
+  account     LedgerAccount     @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, createdAt])
+}
+
+enum PayoutStatus {
+  REQUESTED
+  APPROVED
+  PAID
+  REJECTED
+}
+
+model PayoutRequest {
+  id            String       @id @default(cuid())
+  creatorId     String
+  currency      String
+  amount        BigInt
+  method        String
+  destination   String
+  status        PayoutStatus @default(REQUESTED)
+  reference     String?
+  note          String?
+  processedById String?
+  processedAt   DateTime?
+  createdAt     DateTime     @default(now())
+
+  creator CreatorProfile @relation(fields: [creatorId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+/// Événements reçus des prestataires (Stripe…) : traités une seule fois.
+model WebhookEvent {
+  id          String   @id
+  provider    String
+  type        String
+  processedAt DateTime @default(now())
+}
+
+// ═══ Phase 6 : exécution IA, API développeurs ════════════════════════════
+
+enum UsageStatus {
+  OK
+  ERROR
+  RATE_LIMITED
+  QUOTA_EXCEEDED
+  DENIED
+}
+
+model UsageEvent {
+  id            String      @id @default(cuid())
+  userId        String?
+  apiKeyId      String?
+  productId     String
+  versionId     String?
+  entitlementId String?
+  /// Exécution de démonstration (« Tester »), à budget plafonné.
+  isPlayground  Boolean     @default(false)
+  status        UsageStatus
+  units         Int         @default(0)
+  inputTokens   Int?
+  outputTokens  Int?
+  /// Coût réel d'infrastructure en micro-USD (null si inconnu, ex. serveur du créateur).
+  costMicros    BigInt?
+  latencyMs     Int
+  errorCode     String?
+  /// Taille des entrées/sorties uniquement : le contenu n'est jamais stocké.
+  inputChars    Int         @default(0)
+  outputChars   Int         @default(0)
+  createdAt     DateTime    @default(now())
+
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  apiKey      ApiKey?         @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  product     Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  version     ProductVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  entitlement Entitlement?    @relation(fields: [entitlementId], references: [id], onDelete: SetNull)
+
+  @@index([productId, createdAt])
+  @@index([userId, createdAt])
+  @@index([apiKeyId, createdAt])
+}
+
+model ApiKey {
+  id              String    @id @default(cuid())
+  userId          String
+  name            String
+  /// Début affichable de la clé (« aim_k7Qx… »)
+  prefix          String
+  keyHash         String    @unique
+  /// Périmètres : « run » (appeler les IA), « studio » (publier et gérer ses IA depuis la CLI).
+  /// Jamais d'accès à l'administration par clé API.
+  scopes          String[]  @default(["run"])
+  rateLimitPerMin Int       @default(60)
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usageEvents UsageEvent[]
+
+  @@index([userId])
+}
+
+model WebhookEndpoint {
+  id              String   @id @default(cuid())
+  userId          String
+  url             String
+  secretEncrypted String
+  events          String[]
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+model WebhookDelivery {
+  id             String         @id @default(cuid())
+  endpointId     String
+  event          String
+  payload        Json
+  status         DeliveryStatus @default(PENDING)
+  attempts       Int            @default(0)
+  responseStatus Int?
+  lastError      String?
+  nextAttemptAt  DateTime       @default(now())
+  createdAt      DateTime       @default(now())
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+}
+
+// ═══ Phase 7 : Solana ════════════════════════════════════════════════════
+
+model WalletLink {
+  id         String   @id @default(cuid())
+  userId     String
+  /// Adresse publique (base58). La propriété est prouvée par signature d'un message.
+  address    String   @unique
+  verifiedAt DateTime
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ═══ Phase 9 : affiliation, modération ═══════════════════════════════════
+
+model ReferralCode {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  code      String   @unique
+  clicks    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Referral {
+  id             String   @id @default(cuid())
+  referrerId     String
+  referredUserId String   @unique
+  createdAt      DateTime @default(now())
+
+  referrer User @relation("Referrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referred User @relation("Referred", fields: [referredUserId], references: [id], onDelete: Cascade)
+}
+
+enum CommissionStatus {
+  PENDING
+  AVAILABLE
+  PAID
+  REVERSED
+}
+
+model AffiliateCommission {
+  id          String           @id @default(cuid())
+  referrerId  String
+  orderId     String
+  /// PLATFORM (financée par la commission) ou CREATOR (programme du créateur).
+  program     String
+  amount      BigInt
+  currency    String
+  status      CommissionStatus @default(PENDING)
+  /// Disponible après la fenêtre de remboursement (anti-fraude).
+  availableAt DateTime
+  createdAt   DateTime         @default(now())
+
+  referrer User  @relation(fields: [referrerId], references: [id], onDelete: Cascade)
+  order    Order @relation(fields: [orderId], references: [id])
+
+  @@unique([orderId, program])
+  @@index([referrerId, status])
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  reporterId  String
+  targetType  String
+  targetId    String
+  reason      String
+  details     String?
+  status      ReportStatus @default(OPEN)
+  resolution  String?
+  handledById String?
+  createdAt   DateTime     @default(now())
+  resolvedAt  DateTime?
+
+  reporter User @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+enum DisputeStatus {
+  OPEN
+  REFUNDED
+  REJECTED
+}
+
+model Dispute {
+  id          String        @id @default(cuid())
+  orderId     String
+  openedById  String
+  reason      String
+  status      DisputeStatus @default(OPEN)
+  resolution  String?
+  handledById String?
+  createdAt   DateTime      @default(now())
+  resolvedAt  DateTime?
+
+  order    Order @relation(fields: [orderId], references: [id])
+  openedBy User  @relation("DisputeOpener", fields: [openedById], references: [id])
+
+  @@index([status, createdAt])
+}
+
+// ═══ Outil en ligne de commande et fichiers ══════════════════════════════
+
+enum DeviceRequestStatus {
+  PENDING
+  APPROVED
+  DENIED
+  CONSUMED
+}
+
+/// Connexion de la CLI par « device flow » : `aimarket login` affiche un code,
+/// l'utilisateur l'approuve dans son navigateur (session wallet), puis la CLI
+/// récupère UNE fois une clé API dédiée.
+model CliDeviceRequest {
+  id             String              @id @default(cuid())
+  /// SHA-256 du code secret détenu par la CLI.
+  deviceCodeHash String              @unique
+  /// Code court affiché dans le terminal et à confirmer dans le navigateur.
+  userCode       String              @unique
+  clientName     String
+  /// Adresse IP tronquée du demandeur (ex. 203.0.113.x), affichée à l'approbation contre l'hameçonnage.
+  requestIp      String?
+  status         DeviceRequestStatus @default(PENDING)
+  userId         String?
+  apiKeyId       String?
+  /// Clé API chiffrée, remise une seule fois à la CLI puis effacée.
+  keyEncrypted   String?
+  expiresAt      DateTime
+  approvedAt     DateTime?
+  createdAt      DateTime            @default(now())
+
+  @@index([status, expiresAt])
+}
+
+/// Fichiers téléversés (logos, bannières, captures). Le contenu est sur disque
+/// (UPLOAD_DIR) ; seules les images vérifiées par signature binaire sont acceptées.
+model Upload {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  userId      String
+  contentType String
+  size        Int
+  sha256      String
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, sha256])
+}
+
+/**
+ * ─── IA locales : paquets chiffrés, appareils, licences ───────────────
+ */
+
+enum ProductDelivery {
+  REMOTE
+  LOCAL
+}
+
+enum PackageRuntime {
+  /// Modèles texte GGUF, moteur llama.cpp intégré à l'app de bureau.
+  LLAMA_CPP
+  /// Code JS/WASM du développeur, exécuté dans un bac à sable sans réseau ni accès aux fichiers.
+  WEB
+}
+
+enum PackageStatus {
+  UPLOADING
+  CHECKING
+  CHECK_FAILED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+enum FileHosting {
+  PLATFORM
+  EXTERNAL
+}
+
+enum PackageFileRole {
+  MODEL
+  CODE
+  ASSET
+}
+
+/// Paquet d'une version d'IA locale. Les fichiers sont chiffrés (AES-256-GCM) avant l'envoi ;
+/// la clé de contenu n'est remise qu'aux appareils des acheteurs, chiffrée pour chacun.
+model ModelPackage {
+  id                  String         @id @default(cuid())
+  productId           String
+  versionId           String         @unique
+  runtime             PackageRuntime
+  /// Paramètres d'exécution (contexte, modèle de conversation, entrées/sorties, configuration minimale).
+  config              Json           @default("{}")
+  status              PackageStatus  @default(UPLOADING)
+  /// Résultats des contrôles automatiques : [{ name, status: ok|failed|skipped, detail }].
+  checks              Json           @default("[]")
+  /// Métadonnées extraites du modèle (architecture, quantification, contexte…).
+  metadata            Json           @default("{}")
+  /// Clé de contenu (32 octets), chiffrée par ENCRYPTION_KEY. Jamais renvoyée en clair.
+  contentKeyEncrypted String
+  checkStartedAt      DateTime?
+  /// Manifeste canonique signé par la plateforme à la validation, et sa signature ed25519.
+  signedManifest      String?
+  signature           String?
+  reviewNote          String?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  version   ProductVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  files     PackageFile[]
+  keyGrants KeyGrant[]
+
+  @@index([status])
+  @@index([productId])
+}
+
+model PackageFile {
+  id              String          @id @default(cuid())
+  packageId       String
+  /// Nom dans le paquet (ex. model.gguf, index.js).
+  path            String
+  role            PackageFileRole
+  size            BigInt
+  encryptedSize   BigInt
+  chunkSize       Int
+  sha256Plain     String
+  sha256Encrypted String
+  hosting         FileHosting
+  /// EXTERNAL : adresse https du fichier chiffré (Hugging Face, serveur du développeur…).
+  url             String?
+  /// PLATFORM : nom du fichier sur le stockage de la plateforme.
+  storageKey      String?         @unique
+  uploadedBytes   BigInt          @default(0)
+  createdAt       DateTime        @default(now())
+
+  package ModelPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, path])
+}
+
+/// Appareil (app de bureau) d'un utilisateur. Sa clé privée X25519 ne quitte jamais l'appareil.
+model Device {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  /// Clé publique X25519 (32 octets, base64url).
+  publicKey  String
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyGrants KeyGrant[]
+
+  @@unique([userId, publicKey])
+  @@index([userId])
+}
+
+/// Remise d'une clé de contenu à un appareil, pour une licence donnée (audit, limite d'appareils).
+model KeyGrant {
+  id            String   @id @default(cuid())
+  packageId     String
+  deviceId      String
+  /// null : le créateur teste son propre modèle (aucun achat).
+  entitlementId String?
+  validUntil    DateTime
+  createdAt     DateTime @default(now())
+
+  package     ModelPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  device      Device       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  entitlement Entitlement? @relation(fields: [entitlementId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@index([packageId])
+  @@index([entitlementId])
+}

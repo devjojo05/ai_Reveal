@@ -1,0 +1,5 @@
+- Version anglaise de l'app (Réglages → Langue).
+- Mises à jour proposées automatiquement, vérifiées (signature et empreinte).
+- « Mes modèles » : vos propres fichiers .gguf, par glisser-déposer ou lien Hugging Face.
+- Publication simplifiée, lecture automatique du fichier GGUF, essai avant publication.
+- Sécurité : centre de sécurité et effacement complet des données de ce PC.

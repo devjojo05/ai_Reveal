@@ -1,0 +1,45 @@
+# Installateur Windows d'ai_Reveal (NSIS). Non signé tant qu'aucun certificat de signature de code n'est fourni (CSC_LINK).
+appId: com.aimarket.desktop
+productName: ai_Reveal
+copyright: ai_Reveal
+directories:
+  output: release
+files:
+  - dist/**
+  - build/icon.png
+  - package.json
+  # Accélération GPU par Vulkan (NVIDIA, AMD, Intel) : les bibliothèques CUDA (~500 Mo) ne sont pas embarquées.
+  - "!node_modules/@node-llama-cpp/win-x64-cuda/**"
+  - "!node_modules/@node-llama-cpp/win-x64-cuda-ext/**"
+  - "!node_modules/@node-llama-cpp/win-arm64/**"
+  # Sources de llama.cpp (compilation) : inutiles, les binaires sont fournis.
+  - "!node_modules/node-llama-cpp/llama/gitRelease.bundle"
+asar: true
+asarUnpack:
+  - "node_modules/node-llama-cpp/**"
+  - "node_modules/@node-llama-cpp/**"
+npmRebuild: false
+# Verrous de l'exécutable : impossible de le lancer comme Node, de l'inspecter, de lui injecter NODE_OPTIONS,
+# ou de remplacer le code de l'app (intégrité de l'archive vérifiée, chargement depuis l'archive uniquement).
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: false
+  grantFileProtocolExtraPrivileges: false
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: "ai_Reveal-Setup-${version}.exe"
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: ai_Reveal
+  uninstallDisplayName: ai_Reveal

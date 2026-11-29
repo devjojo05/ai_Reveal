@@ -1,0 +1,20 @@
+[package]
+name = "aimarket"
+version = "0.1.0"
+description = "Programme Solana d'ai_Reveal : paiements répartis et registre de licences"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "aimarket"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+
+[dependencies]
+anchor-lang = "1.2.2"
+anchor-spl = { version = "1.2.2", default-features = false, features = ["token", "token_2022", "associated_token"] }

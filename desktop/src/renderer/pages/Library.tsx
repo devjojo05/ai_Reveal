@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useState } from "react";
+import { BookOpen, Download, History, Play, RefreshCw, Search, Store, Trash2, Upload, X } from "lucide-react";
+import type { Nav } from "../App";
+import type { LibraryItem } from "../../shared/ipc";
+import { bytes, call, date, ERRORS, errorText, on, serverAsset } from "../lib";
+import { Alert, Badge, Button, Card, Input, Logo, PageTitle, Progress, Select, VerificationBadge } from "../ui";
+import { MyModels } from "./MyModels";
+import { useToast } from "../toast";
+import { t } from "../i18n";
+
+/** IA possédées : installation (téléchargement vérifié), lancement, suppression. */
+export function Library({ nav }: { nav: Nav }) {
+  const [items, setItems] = useState<LibraryItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [recent, setRecent] = useState<{ key: string; title: string; at: string }[]>([]);
+  const toast = useToast();
+
+  const load = useCallback(async () => {
+    try {
+      setItems(await call<LibraryItem[]>("library:list"));
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    call<{ key: string; title: string; at: string }[]>("app:recent").then(setRecent, () => undefined);
+    const offChanged = on("library:changed", () => void load());
+    const offProgress = on<{ packageId: string; state: LibraryItem["install"]["state"]; done: number; total: number; error?: string }>("download:progress", (p) => {
+      setItems((list) => {
+        const prev = list?.find((i) => i.packageId === p.packageId);
+        if (prev && prev.install.state !== "installed" && p.state === "installed") toast(t(`« ${prev.name} » est installé : vous pouvez le lancer.`, `"${prev.name}" is installed: you can open it.`), "success");
+        return list?.map((i) => (i.packageId === p.packageId ? { ...i, install: { state: p.state, done: p.done, total: p.total, error: p.error } } : i)) ?? null;
+      });
+    });
+    return () => {
+      offChanged();
+      offProgress();
+    };
+  }, [load]);
+
+  return (
+    <div className="fade-in">
+      <PageTitle
+        title={t("Bibliothèque", "Library")}
+        subtitle={t("Vos IA. Elles sont stockées chiffrées sur ce PC et ne sont déchiffrées que pendant leur utilisation.", "Your AIs. They are stored encrypted on this PC and only decrypted while in use.")}
+        actions={
+          <Button variant="outline" size="sm" onClick={() => void load()}>
+            <RefreshCw className="size-3.5" aria-hidden /> {t("Synchroniser", "Sync")}
+          </Button>
+        }
+      />
+      {error && <Alert tone="danger">{error}</Alert>}
+      {items && items.length === 0 && (
+        <Card className="mb-6 p-6">
+          <h2 className="text-lg font-semibold">{t("Bienvenue dans ai_Reveal", "Welcome to ai_Reveal")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Trois façons d'avoir une IA sur ce PC, en quelques minutes :", "Three ways to get an AI on this PC, in a few minutes:")}</p>
+          <div className="mt-5 grid grid-cols-3 gap-3">
+            {[
+              { icon: Store, title: t("Le catalogue", "The catalog"), text: t("Des IA vérifiées, gratuites ou payantes en crypto.", "Verified AI, free or paid in crypto."), go: () => nav.go({ name: "catalog" }) },
+              { icon: Download, title: t("Votre propre modèle", "Your own model"), text: t("Un fichier .gguf ou un lien Hugging Face, pour vous seul (« Mes modèles » ci-dessous).", "A .gguf file or a Hugging Face link, just for you (\"My models\" below)."), go: () => document.getElementById("my-models")?.scrollIntoView({ behavior: "smooth" }) },
+              { icon: Upload, title: t("Publier", "Publish"), text: t("Vendez ou partagez votre IA : vérifiée et signée automatiquement.", "Sell or share your AI: verified and signed automatically."), go: () => nav.go({ name: "publish" }) },
+            ].map((c) => (
+              <button key={c.title} onClick={c.go} className="flex flex-col gap-2 border border-foreground p-4 text-left transition hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_var(--foreground)]">
+                <c.icon className="size-5" aria-hidden />
+                <span className="font-medium">{c.title}</span>
+                <span className="text-xs text-muted-foreground">{c.text}</span>
+              </button>
+            ))}
+          </div>
+          <button className="mt-4 flex items-center gap-1 text-sm underline underline-offset-2" onClick={() => nav.go({ name: "guide" })}><BookOpen className="size-4" aria-hidden /> {t("Lire le guide pas à pas", "Read the step-by-step guide")}</button>
+        </Card>
+      )}
+      {recent.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-2 text-sm">
+          <History className="size-4 text-muted-foreground" aria-hidden />
+          <span className="text-muted-foreground">{t("Récemment :", "Recently:")}</span>
+          {recent.map((r) => {
+            const [kind, id] = r.key.split(":") as ["pkg" | "personal", string];
+            const item = kind === "pkg" ? items?.find((i) => i.packageId === id && i.install.state === "installed") : null;
+            if (kind === "pkg" && !item) return null;
+            return (
+              <button key={r.key} className="border border-foreground px-3 py-1 hover:bg-muted" onClick={() => nav.go(kind === "pkg" ? { name: "run", packageId: id, title: r.title } : { name: "personal", id, title: r.title })}>
+                <Play className="mr-1 inline size-3" aria-hidden />{r.title}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {items && items.length > 4 && (
+        <div className="relative mb-4">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Filtrer vos IA", "Filter your AIs")} className="w-full pl-9" />
+        </div>
+      )}
+      <div className="flex flex-col gap-3">
+        {items?.filter((i) => !q || `${i.name} ${i.tagline} ${i.creator}`.toLowerCase().includes(q.toLowerCase())).map((i) => (
+          <div key={i.productId} className="flex items-center gap-4 border border-foreground p-4">
+            <Logo src={serverAsset(nav.info.serverUrl, i.logoUrl)} name={i.name} size={44} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate font-semibold">{i.name}</h2>
+                {i.version && <Badge>v{i.version}</Badge>}
+                <VerificationBadge level={i.verification} />
+                {i.owner && <Badge tone="dashed">{t("Votre IA", "Your AI")}</Badge>}
+                {i.access && !i.access.expired && <Badge>{i.access.plan}{i.access.endsAt ? ` · ${t("jusqu'au", "until")} ${date(i.access.endsAt)}` : ""}</Badge>}
+                {i.access?.expired && <Badge tone="strong">{t("Accès terminé", "Access ended")}{i.access.endsAt ? ` ${t("le", "on")} ${date(i.access.endsAt)}` : ""}</Badge>}
+              </div>
+              <p className="mt-0.5 truncate text-sm text-muted-foreground">{i.tagline}</p>
+              {i.install.state === "downloading" || i.install.state === "verifying" ? (
+                <div className="mt-2 max-w-md">
+                  <Progress value={i.install.total ? i.install.done / i.install.total : 0} label={i.install.state === "verifying" ? t("Vérification de l'empreinte…", "Verifying the fingerprint…") : `${bytes(i.install.done)} / ${bytes(i.install.total)}`} />
+                </div>
+              ) : i.install.state === "error" ? (
+                <p className="mt-1 text-xs font-medium">{t("Échec", "Failed")} : {ERRORS[i.install.error ?? ""] ?? i.install.error}</p>
+              ) : !i.packageId ? (
+                <p className="mt-1 text-xs text-muted-foreground">{t("Aucune version validée pour le moment.", "No approved version yet.")}</p>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {bytes(i.sizeBytes)}
+                  {i.licenceValidUntil ? ` · ${t("licence valable hors ligne jusqu'au", "offline licence valid until")} ${date(i.licenceValidUntil)}` : ""}
+                </p>
+              )}
+              {i.variants.length > 1 && i.install.state !== "downloading" && i.install.state !== "verifying" && (
+                <label className="mt-2 flex max-w-md items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">{t("Variante", "Variant")}</span>
+                  <Select
+                    className="h-8 flex-1 text-xs"
+                    value={i.variants.find((v) => v.selected)?.fileId ?? ""}
+                    onChange={async (e) => {
+                      try {
+                        await call("library:selectVariant", { packageId: i.packageId, fileId: e.target.value });
+                      } catch (err) {
+                        setError(errorText(err));
+                      }
+                    }}
+                  >
+                    {i.variants.map((v) => (
+                      <option key={v.fileId} value={v.fileId}>
+                        {v.label}{v.quantization ? ` · ${v.quantization}` : ""} · {bytes(v.sizeBytes)}{v.minVramGb != null ? ` · ${v.minVramGb} ${t("Go", "GB")} VRAM` : ""}{v.recommended ? t(" — conseillée", " — recommended") : ""}{v.downloaded ? t(" — installée", " — installed") : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
+            </div>
+            <div className="flex shrink-0 gap-2">
+              {i.access?.renew && (i.access.expired || (i.access.endsAt && new Date(i.access.endsAt).getTime() - Date.now() < 7 * 86_400_000)) && (
+                <Button variant={i.access.expired ? "primary" : "outline"} onClick={() => nav.go({ name: "product", slug: i.slug, renew: i.access!.renew! })}>
+                  <RefreshCw className="size-4" aria-hidden /> {t("Renouveler", "Renew")}
+                </Button>
+              )}
+              {i.packageId && i.install.state === "installed" && !i.access?.expired && (
+                <>
+                  <Button onClick={() => nav.go({ name: "run", packageId: i.packageId!, title: i.name })}>
+                    <Play className="size-4" aria-hidden /> {t("Lancer", "Open")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    title={t("Supprimer du disque (l'IA reste dans votre bibliothèque)", "Delete from disk (the AI stays in your library)")}
+                    onClick={async () => {
+                      if (!window.confirm(t(`Supprimer « ${i.name} » de ce PC ? Vous pourrez la réinstaller à tout moment.`, `Delete "${i.name}" from this PC? You can reinstall it at any time.`))) return;
+                      await call("library:remove", { packageId: i.packageId });
+                      await load();
+                    }}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                  </Button>
+                </>
+              )}
+              {i.packageId && (i.install.state === "none" || i.install.state === "error") && (
+                <Button variant="outline" onClick={() => call("library:install", { packageId: i.packageId })}>
+                  <Download className="size-4" aria-hidden /> {t("Installer", "Install")}
+                </Button>
+              )}
+              {i.packageId && i.install.state === "downloading" && (
+                <Button variant="ghost" onClick={() => call("library:cancel", { packageId: i.packageId })}>
+                  <X className="size-4" aria-hidden /> {t("Pause", "Pause")}
+                </Button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div id="my-models" className="mt-8">
+        <MyModels nav={nav} />
+      </div>
+    </div>
+  );
+}

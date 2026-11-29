@@ -1,0 +1,16 @@
+node_modules
+.next
+.data
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+coverage
+target
+.anchor
+cli/dist
+public/cli
+desktop/node_modules
+desktop/dist
+desktop/release
+public/download
