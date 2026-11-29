@@ -4,8 +4,8 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-const file = `ai_Reveal-Setup-${pkg.version}.exe`;
-const src = path.join(root, "release", file);
+const src = path.join(root, "release", `ai_Reveal-Setup-${pkg.version}.exe`);
+const file = `AI-MARKET-Setup-${pkg.version}.exe`;
 const outDir = path.resolve(root, "..", "public", "download");
 mkdirSync(outDir, { recursive: true });
 const hash = createHash("sha256");
