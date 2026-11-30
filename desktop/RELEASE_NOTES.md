@@ -1,4 +1,1 @@
-- Nouveau menu « Mes codes » : les ambassadeurs changent leur code en un clic, les créateurs créent, modifient et coupent les codes promo de leurs IA.
-- Sur la fiche d'une IA payante, « J'ai un code promo » : la remise s'affiche avant de payer.
-- La vérification par l'équipe s'affiche maintenant avec une coche bleue.
-- Le Guide explique chaque badge : orange, coche bleue, créateur fondateur, compatibilité avec votre PC.
+- Le menu « Mes codes » n'apparaît qu'une fois accepté dans le programme : la partie ambassadeur pour les ambassadeurs, les codes promo pour les créateurs fondateurs.

@@ -38,7 +38,10 @@ export interface Nav {
   refresh(): Promise<void>;
   update?: import("./Update").UpdateInfo | null;
   checkUpdate?: () => Promise<import("./Update").UpdateInfo | null>;
+  member?: Membership;
 }
+
+export interface Membership { ambassador: boolean; creator: boolean; loaded: boolean }
 
 export const DROP_EVENT = "aimarket-drop";
 
@@ -104,6 +107,25 @@ function Shell() {
     }
   }, []);
   useEffect(() => void refresh(), [refresh]);
+  const [member, setMember] = useState<Membership>({ ambassador: false, creator: false, loaded: false });
+  const userId = info?.user?.id ?? null;
+  const watchProgram = route.name === "program" || route.name === "codes";
+  useEffect(() => {
+    if (!userId) return;
+    call<{ referral: unknown; applications: { track: string; status: string; benefitsUntil: string | null }[] }>("program:get").then(
+      (o) => setMember({
+        ambassador: Boolean(o.referral),
+        creator: o.applications.some((a) => a.track === "CREATOR" && a.status === "ACCEPTED" && (!a.benefitsUntil || new Date(a.benefitsUntil) > new Date())),
+        loaded: true,
+      }),
+      () => setMember((m) => ({ ...m, loaded: true })),
+    );
+  }, [userId, watchProgram]);
+  const isMember = member.ambassador || member.creator;
+  useEffect(() => {
+    if (route.name === "codes" && member.loaded && !isMember) setRoute({ name: "program" });
+  }, [route.name, member.loaded, isMember, setRoute]);
+  const navOrder = useRef<string[]>([]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,10 +133,11 @@ function Shell() {
         e.preventDefault();
         setPalette((v) => !v);
       } else if (e.key === "Escape") setPalette(false);
-      else if ((e.ctrlKey || e.metaKey) && /^[1-7]$/.test(e.key)) {
+      else if ((e.ctrlKey || e.metaKey) && /^[1-9]$/.test(e.key)) {
+        const target = navOrder.current[Number(e.key) - 1];
+        if (!target) return;
         e.preventDefault();
-        const order = ["library", "catalog", "publish", "program", "codes", "guide", "settings"] as const;
-        setRoute({ name: order[Number(e.key) - 1]! } as Route);
+        setRoute({ name: target } as Route);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -187,16 +210,17 @@ function Shell() {
   }
   if (!info.user) return <Login info={info} onDone={refresh} />;
 
-  const nav: Nav = { go: setRoute, info, refresh, update: update.info, checkUpdate: update.check };
+  const nav: Nav = { go: setRoute, info, refresh, update: update.info, checkUpdate: update.check, member };
   const items = [
-    { key: "library", label: t("Bibliothèque", "Library"), icon: LibraryIcon, shortcut: 1 },
-    { key: "catalog", label: t("Catalogue", "Catalog"), icon: Store, shortcut: 2 },
-    { key: "publish", label: t("Publier", "Publish"), icon: Upload, shortcut: 3 },
-    { key: "program", label: t("Programme créateur", "Creator program"), icon: Megaphone, shortcut: 4 },
-    { key: "codes", label: t("Mes codes", "My codes"), icon: Ticket, shortcut: 5 },
-    { key: "guide", label: t("Guide", "Guide"), icon: BookOpen, shortcut: 6 },
-    { key: "settings", label: t("Réglages", "Settings"), icon: SettingsIcon, shortcut: 7 },
-  ] as const;
+    { key: "library", label: t("Bibliothèque", "Library"), icon: LibraryIcon },
+    { key: "catalog", label: t("Catalogue", "Catalog"), icon: Store },
+    { key: "publish", label: t("Publier", "Publish"), icon: Upload },
+    { key: "program", label: t("Programme créateur", "Creator program"), icon: Megaphone },
+    ...(isMember ? [{ key: "codes", label: t("Mes codes", "My codes"), icon: Ticket }] : []),
+    { key: "guide", label: t("Guide", "Guide"), icon: BookOpen },
+    { key: "settings", label: t("Réglages", "Settings"), icon: SettingsIcon },
+  ].map((item, i) => ({ ...item, shortcut: i + 1 }));
+  navOrder.current = items.map((i) => i.key);
   const active = route.name === "product" ? "catalog" : route.name === "run" || route.name === "personal" ? "library" : route.name === "creator" ? "program" : route.name === "add" ? "publish" : route.name;
   const fullHeight = route.name === "run" || route.name === "personal";
 
@@ -268,7 +292,7 @@ function Shell() {
           {route.name === "guide" && <Guide nav={nav} section={route.section} />}
           {route.name === "settings" && <Settings nav={nav} />}
           {route.name === "program" && <Program nav={nav} />}
-          {route.name === "codes" && <Codes nav={nav} />}
+          {route.name === "codes" && isMember && <Codes nav={nav} />}
         </div>
         </div>
       </main>
@@ -300,7 +324,7 @@ function Palette({ nav, close }: { nav: Nav; close: () => void }) {
   const actions: { label: string; hint: string; run: () => void }[] = [
     ...lib.filter((i) => i.install.state === "installed" && i.packageId && match(i.name)).map((i) => ({ label: `${t("Lancer", "Open")} ${i.name}`, hint: t("Bibliothèque", "Library"), run: () => nav.go({ name: "run", packageId: i.packageId!, title: i.name, productId: i.productId }) })),
     ...mine.filter((m) => match(m.name)).map((m) => ({ label: `${t("Lancer", "Open")} ${m.name}`, hint: t("Mes modèles", "My models"), run: () => nav.go({ name: "personal", id: m.id, title: m.name }) })),
-    ...([[t("Bibliothèque", "Library"), "library"], [t("Catalogue", "Catalog"), "catalog"], [t("Publier", "Publish"), "publish"], [t("Devenir créateur", "Become a creator"), "creator"], [t("Programme créateur", "Creator program"), "program"], [t("Mes codes", "My codes"), "codes"], [t("Guide", "Guide"), "guide"], [t("Réglages", "Settings"), "settings"]] as const).filter(([l]) => match(l)).map(([l, r]) => ({ label: l, hint: t("Aller à", "Go to"), run: () => nav.go({ name: r } as Route) })),
+    ...([[t("Bibliothèque", "Library"), "library"], [t("Catalogue", "Catalog"), "catalog"], [t("Publier", "Publish"), "publish"], [t("Devenir créateur", "Become a creator"), "creator"], [t("Programme créateur", "Creator program"), "program"], ...(nav.member?.ambassador || nav.member?.creator ? ([[t("Mes codes", "My codes"), "codes"]] as const) : []), [t("Guide", "Guide"), "guide"], [t("Réglages", "Settings"), "settings"]] as const).filter(([l]) => match(l)).map(([l, r]) => ({ label: l, hint: t("Aller à", "Go to"), run: () => nav.go({ name: r } as Route) })),
     ...(q ? [{ label: t(`Chercher « ${q} » au catalogue`, `Search "${q}" in the catalog`), hint: t("Catalogue", "Catalog"), run: () => nav.go({ name: "catalog", q }) }] : []),
   ].slice(0, 9);
   const choose = (i: number) => {

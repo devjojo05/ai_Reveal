@@ -185,7 +185,7 @@ export function Settings({ nav }: { nav: Nav }) {
         <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold"><Keyboard className="size-4" aria-hidden /> {t("Raccourcis clavier", "Keyboard shortcuts")}</h2>
         <dl className="grid grid-cols-[140px_1fr] gap-y-1.5 text-sm">
           <dt className="font-mono text-xs">Ctrl K</dt><dd>{t("Recherche rapide", "Quick search")}</dd>
-          <dt className="font-mono text-xs">Ctrl 1 … 7</dt><dd>{t("Les onglets, dans l'ordre du menu", "The tabs, in menu order")}</dd>
+          <dt className="font-mono text-xs">Ctrl 1, 2, 3…</dt><dd>{t("Les onglets, dans l'ordre du menu", "The tabs, in menu order")}</dd>
           <dt className="font-mono text-xs">{t("Entrée", "Enter")}</dt><dd>{t("Envoyer un message (Maj+Entrée : nouvelle ligne)", "Send a message (Shift+Enter: new line)")}</dd>
           <dt className="font-mono text-xs">{t("Échap", "Esc")}</dt><dd>{t("Fermer la recherche", "Close the search")}</dd>
         </dl>

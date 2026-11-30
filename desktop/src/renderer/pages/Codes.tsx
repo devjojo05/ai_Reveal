@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Megaphone, Pencil, Plus, Tag, Ticket, Upload } from "lucide-react";
+import { Copy, Megaphone, Pencil, Plus, Tag } from "lucide-react";
 import type { Nav } from "../App";
 import { call, copy, date, errorText, num } from "../lib";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select } from "../ui";
 import { lang, t } from "../i18n";
 import { useToast } from "../toast";
-import { RedeemCard, type Overview } from "./Program";
+import type { Overview } from "./Program";
 
 interface Discount {
   id: string;
@@ -51,17 +51,7 @@ function AmbassadorCode({ nav, data, onChange }: { nav: Nav; data: Overview | nu
   useEffect(() => setCode(r?.code ?? ""), [r?.code]);
   const cut = data ? data.settings.ambassador.buyerFeeDiscountPct : 50;
 
-  if (!r) {
-    return (
-      <Card className="p-5">
-        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Megaphone className="size-4" aria-hidden /> {t("Code ambassadeur", "Ambassador code")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t(`Les ambassadeurs ont un code à partager : ${cut} % de frais en moins pour ceux qui l'utilisent, et une part de leurs achats pour vous.`, `Ambassadors get a code to share: ${cut}% lower fees for those who use it, and a share of their purchases for you.`)}
-        </p>
-        <Button size="sm" variant="outline" className="mt-3" onClick={() => nav.go({ name: "program" })}>{t("Devenir ambassadeur", "Become an ambassador")}</Button>
-      </Card>
-    );
-  }
+  if (!r) return null;
 
   const save = async () => {
     if (!window.confirm(t(`Remplacer ${r.code} par ${code} ? Les liens déjà partagés avec l'ancien code ne marcheront plus.`, `Replace ${r.code} with ${code}? Links already shared with the old code will stop working.`))) return;
@@ -177,9 +167,8 @@ function DiscountForm({ draft, products, onCancel, onSaved }: { draft: Draft; pr
   );
 }
 
-function PromoCodes({ nav }: { nav: Nav }) {
+function PromoCodes() {
   const toast = useToast();
-  const isCreator = Boolean(nav.info.user?.roles.includes("CREATOR"));
   const [list, setList] = useState<Discount[] | null>(null);
   const [products, setProducts] = useState<MyProduct[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -194,20 +183,9 @@ function PromoCodes({ nav }: { nav: Nav }) {
     }
   }, []);
   useEffect(() => {
-    if (!isCreator) return;
     void load();
     call<MyProduct[]>("studio:products").then(setProducts, () => undefined);
-  }, [isCreator, load]);
-
-  if (!isCreator) {
-    return (
-      <Card className="p-5">
-        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Tag className="size-4" aria-hidden /> {t("Codes promo de vos IA", "Promo codes for your AIs")}</h2>
-        <p className="text-sm text-muted-foreground">{t("Dès que vous publiez une IA, vous pouvez créer ici des codes de réduction à donner à vos clients.", "As soon as you publish an AI, you can create discount codes here to give your customers.")}</p>
-        <Button size="sm" variant="outline" className="mt-3" onClick={() => nav.go({ name: "publish" })}><Upload className="size-3.5" aria-hidden /> {t("Publier une IA", "Publish an AI")}</Button>
-      </Card>
-    );
-  }
+  }, [load]);
 
   const status = (c: Discount) => {
     if (!c.active) return t("Désactivé", "Off");
@@ -265,15 +243,16 @@ export function Codes({ nav }: { nav: Nav }) {
     setData(await call<Overview>("program:get").catch(() => null));
   }, []);
   useEffect(() => void load(), [load]);
-  const cut = data ? data.settings.ambassador.buyerFeeDiscountPct : 50;
-  const feeCut = t(`${cut} % de frais en moins`, `${cut}% lower fees`);
+  const ambassador = Boolean(nav.member?.ambassador);
+  const creator = Boolean(nav.member?.creator);
   return (
     <div className="fade-in flex flex-col gap-6">
-      <PageTitle title={t("Mes codes", "My codes")} subtitle={t("Votre code d'ambassadeur et les codes promo de vos IA, au même endroit.", "Your ambassador code and your AIs' promo codes, in one place.")} />
-      <AmbassadorCode nav={nav} data={data} onChange={load} />
-      <PromoCodes nav={nav} />
-      {data && <RedeemCard redeem={data.redeem} discount={feeCut} onChange={load} />}
-      <p className="flex items-center gap-2 text-xs text-muted-foreground"><Ticket className="size-3.5" aria-hidden /> {t("Un code promo d'un créateur se saisit sur la fiche de son IA, au moment d'acheter.", "A creator's promo code is entered on their AI's page, when buying.")}</p>
+      <PageTitle
+        title={t("Mes codes", "My codes")}
+        subtitle={ambassador && creator ? t("Votre code d'ambassadeur et les codes promo de vos IA, au même endroit.", "Your ambassador code and your AIs' promo codes, in one place.") : ambassador ? t("Votre code d'ambassadeur.", "Your ambassador code.") : t("Les codes promo de vos IA.", "Your AIs' promo codes.")}
+      />
+      {ambassador && <AmbassadorCode nav={nav} data={data} onChange={load} />}
+      {creator && <PromoCodes />}
     </div>
   );
 }
