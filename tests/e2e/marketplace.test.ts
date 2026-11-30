@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
-import { BASE, Client } from "./helpers";
+import { BASE, Client, removeStoredFiles } from "./helpers";
 
 const db = new PrismaClient();
 const stamp = Date.now().toString(36);
@@ -38,6 +38,7 @@ afterAll(async () => {
   await db.usageEvent.deleteMany({ where: { userId: { in: ids } } });
   await db.invoice.deleteMany({ where: { userId: { in: ids } } });
   await db.order.deleteMany({ where: { buyerId: { in: ids } } });
+  await removeStoredFiles(db, creators.map((c) => c.id));
   await db.product.deleteMany({ where: { creatorId: { in: creators.map((c) => c.id) } } });
   await db.user.deleteMany({ where: { id: { in: ids } } });
   await db.$disconnect();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Boxes, FileDown, Library as LibraryIcon, LogOut, Megaphone, Moon, Plus, Search, Settings as SettingsIcon, Store, Sun, Upload } from "lucide-react";
+import { BookOpen, Boxes, FileDown, Library as LibraryIcon, LogOut, Megaphone, Moon, Plus, Search, Settings as SettingsIcon, Store, Sun, Upload, WifiOff } from "lucide-react";
 import type { AppInfo, DroppedFile, LibraryItem, PersonalModelInfo, Source } from "../shared/ipc";
 import { call, errorText } from "./lib";
 import { lang, setLang, t, type Lang } from "./i18n";
@@ -21,7 +21,7 @@ export type Route =
   | { name: "catalog"; q?: string }
   | { name: "product"; slug: string; renew?: { planId: string; subscriptionId: string } }
   | { name: "library" }
-  | { name: "run"; packageId: string; title: string }
+  | { name: "run"; packageId: string; title: string; productId?: string }
   | { name: "personal"; id: string; title: string }
   | { name: "publish"; source?: Source }
   | { name: "add"; paths?: string[]; source?: Source }
@@ -72,6 +72,24 @@ function Shell() {
   const [dragging, setDragging] = useState(false);
   const [palette, setPalette] = useState(false);
   const update = useUpdate();
+  const [online, setOnline] = useState(true);
+  const checkOnline = useCallback(async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (await call<{ online: boolean }>("app:online").then((r) => r.online, () => false)) return setOnline(true);
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 3000));
+    }
+    setOnline(false);
+  }, []);
+  useEffect(() => {
+    void checkOnline();
+    const id = setInterval(() => void checkOnline(), 30_000);
+    const events = ["online", "offline", "aireveal:recheck"];
+    for (const e of events) window.addEventListener(e, checkOnline);
+    return () => {
+      clearInterval(id);
+      for (const e of events) window.removeEventListener(e, checkOnline);
+    };
+  }, [checkOnline]);
   const routeRef = useRef(route);
   routeRef.current = route;
 
@@ -226,13 +244,20 @@ function Shell() {
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {!online && (
+          <div className="flex items-center gap-2 border-b border-dashed border-foreground px-6 py-2 text-xs">
+            <WifiOff className="size-3.5 shrink-0" aria-hidden />
+            <span className="flex-1">{t("Hors ligne : vos IA installées marchent toujours. Le catalogue, les achats et les mises à jour attendent la connexion.", "Offline: your installed AIs still work. The catalog, purchases and updates wait for the connection.")}</span>
+            <button className="underline underline-offset-2" onClick={() => void checkOnline()}>{t("Réessayer", "Retry")}</button>
+          </div>
+        )}
         <UpdateBanner info={update.info} />
         <div className="min-h-0 flex-1 overflow-y-auto">
         <div key={route.name} className={fullHeight ? "h-full" : "mx-auto max-w-5xl px-10 py-10"}>
           {route.name === "catalog" && <Catalog nav={nav} initialQuery={route.q} />}
           {route.name === "product" && <Product nav={nav} slug={route.slug} renew={route.renew} />}
           {route.name === "library" && <Library nav={nav} />}
-          {route.name === "run" && <Run nav={nav} packageId={route.packageId} title={route.title} />}
+          {route.name === "run" && <Run nav={nav} packageId={route.packageId} title={route.title} productId={route.productId} />}
           {route.name === "personal" && <RunPersonal nav={nav} id={route.id} title={route.title} />}
           {route.name === "publish" && <Publish nav={nav} source={route.source} />}
           {route.name === "add" && <Add nav={nav} paths={route.paths} initial={route.source} />}
@@ -269,7 +294,7 @@ function Palette({ nav, close }: { nav: Nav; close: () => void }) {
   const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const match = (s: string) => !q || norm(s).includes(norm(q));
   const actions: { label: string; hint: string; run: () => void }[] = [
-    ...lib.filter((i) => i.install.state === "installed" && i.packageId && match(i.name)).map((i) => ({ label: `${t("Lancer", "Open")} ${i.name}`, hint: t("Bibliothèque", "Library"), run: () => nav.go({ name: "run", packageId: i.packageId!, title: i.name }) })),
+    ...lib.filter((i) => i.install.state === "installed" && i.packageId && match(i.name)).map((i) => ({ label: `${t("Lancer", "Open")} ${i.name}`, hint: t("Bibliothèque", "Library"), run: () => nav.go({ name: "run", packageId: i.packageId!, title: i.name, productId: i.productId }) })),
     ...mine.filter((m) => match(m.name)).map((m) => ({ label: `${t("Lancer", "Open")} ${m.name}`, hint: t("Mes modèles", "My models"), run: () => nav.go({ name: "personal", id: m.id, title: m.name }) })),
     ...([[t("Bibliothèque", "Library"), "library"], [t("Catalogue", "Catalog"), "catalog"], [t("Publier", "Publish"), "publish"], [t("Devenir créateur", "Become a creator"), "creator"], [t("Programme créateur", "Creator program"), "program"], [t("Guide", "Guide"), "guide"], [t("Réglages", "Settings"), "settings"]] as const).filter(([l]) => match(l)).map(([l, r]) => ({ label: l, hint: t("Aller à", "Go to"), run: () => nav.go({ name: r } as Route) })),
     ...(q ? [{ label: t(`Chercher « ${q} » au catalogue`, `Search "${q}" in the catalog`), hint: t("Catalogue", "Catalog"), run: () => nav.go({ name: "catalog", q }) }] : []),

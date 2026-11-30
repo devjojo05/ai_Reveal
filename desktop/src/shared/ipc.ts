@@ -56,6 +56,21 @@ export const CHANNELS = [
   "add:hfList",
   "add:hfDownload",
   "add:prepare",
+  "catalog:categories",
+  "catalog:me",
+  "catalog:favorite",
+  "catalog:review",
+  "catalog:report",
+  "me:favorites",
+  "me:purchases",
+  "me:recommendations",
+  "chat:list",
+  "chat:get",
+  "chat:save",
+  "chat:delete",
+  "chat:clear",
+  "run:history",
+  "app:online",
   "add:cancelPrepare",
 ] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -81,6 +96,7 @@ export interface AppInfo {
   signingConfigured: boolean;
   encryptionAvailable: boolean;
   packaged: boolean;
+  saveChats: boolean;
 }
 
 export type InstallState = "none" | "downloading" | "verifying" | "installed" | "error";
@@ -128,9 +144,11 @@ export interface LibraryItem {
   card: ModelCard | null;
   install: { state: InstallState; done: number; total: number; error?: string };
   licenceValidUntil: string | null;
+  offline?: boolean;
 }
 
 export interface RunOutput {
+  stats?: { tokens: number; ms: number };
   type: "text" | "image" | "json" | "audio";
   text?: string;
   dataUrl?: string;

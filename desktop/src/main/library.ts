@@ -94,6 +94,31 @@ export async function syncLibrary(): Promise<LibraryItem[]> {
   return items;
 }
 
+export function offlineLibrary(): LibraryItem[] {
+  const out: LibraryItem[] = [];
+  for (const [id, p] of Object.entries(store.packages())) {
+    if (!p.installed) continue;
+    let manifest: PackageManifest;
+    try {
+      manifest = verifiedManifest(p.manifest, p.signature);
+    } catch {
+      continue;
+    }
+    const licence = p.licence ? (JSON.parse(p.licence.payload) as Licence) : null;
+    out.push({
+      productId: p.productId, slug: manifest.productSlug, name: p.productName, tagline: "", creator: "", logoUrl: null,
+      owner: false, access: null, verification: null,
+      packageId: id, version: p.version, runtime: p.runtime,
+      sizeBytes: manifest.files.filter((f) => p.files[f.id]?.done).reduce((n, f) => n + Number(f.encryptedSize), 0),
+      model: null, variants: [], card: (manifest.config.card as LibraryItem["card"]) ?? null,
+      install: { state: "installed", done: 1, total: 1 },
+      licenceValidUntil: licence?.validUntil ?? null,
+      offline: true,
+    });
+  }
+  return out;
+}
+
 export async function contentKeyFor(packageId: string): Promise<{ key: Buffer; licence: Licence }> {
   const p = store.packages()[packageId];
   const device = store.getDevice();

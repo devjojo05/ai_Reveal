@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Download, History, Megaphone, Play, RefreshCw, Search, Store, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, ChevronDown, Download, History, Megaphone, Play, Receipt, RefreshCw, Search, Store, Trash2, Upload, X } from "lucide-react";
 import type { Nav } from "../App";
 import type { LibraryItem } from "../../shared/ipc";
-import { bytes, call, date, ERRORS, errorText, on, serverAsset } from "../lib";
+import { bytes, call, date, ERRORS, errorText, money, on, serverAsset } from "../lib";
 import { Alert, Badge, Button, Card, Input, Logo, PageTitle, Progress, Select, VerificationBadge } from "../ui";
 import { MyModels } from "./MyModels";
 import { useToast } from "../toast";
@@ -17,8 +17,10 @@ export function Library({ nav }: { nav: Nav }) {
 
   const load = useCallback(async () => {
     try {
-      setItems(await call<LibraryItem[]>("library:list"));
+      const list = await call<LibraryItem[]>("library:list");
+      setItems(list);
       setError(null);
+      if (list.some((i) => i.offline)) window.dispatchEvent(new Event("aireveal:recheck"));
     } catch (e) {
       setError(errorText(e));
     }
@@ -45,7 +47,7 @@ export function Library({ nav }: { nav: Nav }) {
     <div className="fade-in">
       <PageTitle
         title={t("Bibliothèque", "Library")}
-        subtitle={t("Ce qui est installé sur ce PC.", "Your AIs. They are stored encrypted on this PC and only decrypted while in use.")}
+        subtitle={t("Ce qui est installé sur ce PC.", "What's installed on this PC.")}
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()}>
             <RefreshCw className="size-3.5" aria-hidden /> {t("Synchroniser", "Sync")}
@@ -53,7 +55,7 @@ export function Library({ nav }: { nav: Nav }) {
         }
       />
       {error && <Alert tone="danger">{error}</Alert>}
-      <LaunchBanner nav={nav} />
+      {!items?.some((i) => i.offline) && <LaunchBanner nav={nav} />}
       {items && items.length === 0 && (
         <Card className="mb-6 p-6">
           <h2 className="text-lg font-semibold">{t("Bienvenue dans ai_Reveal", "Welcome to ai_Reveal")}</h2>
@@ -83,7 +85,7 @@ export function Library({ nav }: { nav: Nav }) {
             const item = kind === "pkg" ? items?.find((i) => i.packageId === id && i.install.state === "installed") : null;
             if (kind === "pkg" && !item) return null;
             return (
-              <button key={r.key} className="border border-foreground px-3 py-1 hover:bg-muted" onClick={() => nav.go(kind === "pkg" ? { name: "run", packageId: id, title: r.title } : { name: "personal", id, title: r.title })}>
+              <button key={r.key} className="border border-foreground px-3 py-1 hover:bg-muted" onClick={() => nav.go(kind === "pkg" ? { name: "run", packageId: id, title: r.title, productId: item?.productId } : { name: "personal", id, title: r.title })}>
                 <Play className="mr-1 inline size-3" aria-hidden />{r.title}
               </button>
             );
@@ -97,7 +99,7 @@ export function Library({ nav }: { nav: Nav }) {
         </div>
       )}
       <div className="flex flex-col gap-3">
-        {items?.filter((i) => !q || `${i.name} ${i.tagline} ${i.creator}`.toLowerCase().includes(q.toLowerCase())).map((i) => (
+        {items?.filter((i) => !q || `${i.name} ${i.tagline} ${i.creator}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => Number(b.install.state === "installed") - Number(a.install.state === "installed")).map((i) => (
           <div key={i.productId} className="flex items-center gap-4 border border-foreground p-4">
             <Logo src={serverAsset(nav.info.serverUrl, i.logoUrl)} name={i.name} size={44} />
             <div className="min-w-0 flex-1">
@@ -155,7 +157,7 @@ export function Library({ nav }: { nav: Nav }) {
               )}
               {i.packageId && i.install.state === "installed" && !i.access?.expired && (
                 <>
-                  <Button onClick={() => nav.go({ name: "run", packageId: i.packageId!, title: i.name })}>
+                  <Button onClick={() => nav.go({ name: "run", packageId: i.packageId!, title: i.name, productId: i.productId })}>
                     <Play className="size-4" aria-hidden /> {t("Lancer", "Open")}
                   </Button>
                   <Button
@@ -188,6 +190,57 @@ export function Library({ nav }: { nav: Nav }) {
       <div id="my-models" className="mt-8">
         <MyModels nav={nav} />
       </div>
+      {!items?.some((i) => i.offline) && <Purchases nav={nav} />}
+    </div>
+  );
+}
+
+interface Purchase {
+  id: string;
+  status: string;
+  total: string;
+  discount: string;
+  currency: string;
+  createdAt: string;
+  product: { name: string; slug: string };
+  plan: { name: string; kind: string };
+  invoice: { id: string; number: string } | null;
+}
+
+function Purchases({ nav }: { nav: Nav }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<Purchase[] | null>(null);
+  useEffect(() => {
+    if (open && !list) call<Purchase[]>("me:purchases").then(setList, () => setList([]));
+  }, [open, list]);
+  const label = (s: string) => ({ PAID: t("Payé", "Paid"), REFUNDED: t("Remboursé", "Refunded"), PENDING: t("En attente", "Pending") })[s] ?? s;
+  return (
+    <div className="mt-8 border border-foreground">
+      <button className="flex w-full items-center justify-between px-5 py-4 text-left" onClick={() => setOpen((v) => !v)}>
+        <span className="flex items-center gap-2 text-sm font-semibold"><Receipt className="size-4" aria-hidden /> {t("Mes achats", "My purchases")}</span>
+        <ChevronDown className={`size-4 transition ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && (
+        <div className="border-t border-foreground px-5 py-3">
+          {!list && <p className="text-sm text-muted-foreground">{t("Chargement…", "Loading…")}</p>}
+          {list?.length === 0 && <p className="text-sm text-muted-foreground">{t("Aucun achat pour l'instant.", "No purchases yet.")}</p>}
+          <ul className="flex flex-col divide-y divide-line-soft text-sm">
+            {list?.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center gap-3 py-2">
+                <span className="w-28 text-xs text-muted-foreground">{date(o.createdAt)}</span>
+                <button className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => nav.go({ name: "product", slug: o.product.slug })}>{o.product.name} <span className="text-muted-foreground">· {o.plan.name}</span></button>
+                <span className="tabular-nums">{o.plan.kind === "FREE" ? t("Gratuit", "Free") : money(o.total, o.currency)}</span>
+                <Badge tone={o.status === "PAID" ? "solid" : "dashed"}>{o.plan.kind === "FREE" && o.status === "PAID" ? t("Obtenu", "Claimed") : label(o.status)}</Badge>
+                {o.invoice && (
+                  <button className="text-xs underline underline-offset-2" onClick={() => void call("app:open", { url: `${nav.info.serverUrl}/invoices/${o.invoice!.id}` }).catch(() => undefined)}>
+                    {t("Facture", "Invoice")} {o.invoice.number}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

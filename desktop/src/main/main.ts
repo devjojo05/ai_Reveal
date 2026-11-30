@@ -10,10 +10,11 @@ import { ApiError, describe as describeError } from "../../../cli/src/api";
 import { ADJUSTABLE, CHANNELS, type AppEvent, type AppInfo, type Channel, type RunOutput } from "../shared/ipc";
 import * as store from "./store";
 import { api, cancelLogin, ensureDevice, logout, refreshUser, startLogin } from "./session";
-import { contentKeyFor, removeInstall, signingConfigured, syncLibrary, verifiedManifest, wantedFiles } from "./library";
+import { contentKeyFor, offlineLibrary, removeInstall, signingConfigured, syncLibrary, verifiedManifest, wantedFiles } from "./library";
 import { cancel as cancelDownload, install, onProgress } from "./downloads";
 import { cleanRuntime, decryptPackage, purgeAllRuntime } from "./runtime-files";
-import { closeAllLlama, closeLlama, gpuInfo, openLlama, promptLlama, ramGb, resetLlama, runUi, stopLlama, type LlamaConfig } from "./engine-llama";
+import { closeAllLlama, closeLlama, gpuInfo, openLlama, promptLlama, ramGb, resetLlama, restoreLlama, runUi, stopLlama, type LlamaConfig } from "./engine-llama";
+import { clearConversations, deleteConversation, getConversation, listConversations, saveConversation } from "./conversations";
 import { variantsOf } from "./variants";
 import { checkForUpdate, installUpdate, onUpdateProgress } from "./updater";
 import { addPersonalFile, cancelPersonal, downloadPersonal, listPersonal, readMeta, removePersonal, renamePersonal, wipePersonal } from "./personal";
@@ -102,7 +103,7 @@ handle("app:info", none, async (): Promise<AppInfo> => {
   return {
     version: __APP_VERSION__, serverUrl: store.getServer(), modelsDir: store.modelsDir(), user, deviceId: store.getDevice()?.id ?? null,
     gpu: await gpuInfo(), ramGb: ramGb(), signingConfigured: signingConfigured(),
-    encryptionAvailable: safeStorage.isEncryptionAvailable(), packaged: app.isPackaged,
+    encryptionAvailable: safeStorage.isEncryptionAvailable(), packaged: app.isPackaged, saveChats: store.load().saveChats !== false,
   };
 });
 
@@ -122,7 +123,11 @@ handle("auth:logout", none, async () => {
   return { ok: true };
 });
 
-handle("settings:set", z.object({ serverUrl: z.string().url().optional(), lang: z.enum(["fr", "en"]).optional() }), async ({ serverUrl, lang }) => {
+handle("settings:set", z.object({ serverUrl: z.string().url().optional(), lang: z.enum(["fr", "en"]).optional(), saveChats: z.boolean().optional() }), async ({ serverUrl, lang, saveChats }) => {
+  if (saveChats !== undefined) {
+    store.load().saveChats = saveChats;
+    store.save();
+  }
   if (lang) {
     store.load().lang = lang;
     store.save();
@@ -141,9 +146,47 @@ handle("settings:pickModelsDir", none, async () => {
   return r.filePaths[0];
 });
 
-handle("catalog:search", z.object({ q: z.string().max(100).optional(), page: z.number().int().min(1).max(500).optional() }), async ({ q, page }) => {
-  const params = new URLSearchParams({ delivery: "LOCAL", ...(q ? { q } : {}), ...(page ? { page: String(page) } : {}) });
-  return api().request("GET", `/api/v1/products?${params}`, undefined, { auth: false });
+handle(
+  "catalog:search",
+  z.object({
+    q: z.string().max(100).optional(),
+    page: z.number().int().min(1).max(500).optional(),
+    category: z.string().regex(/^[a-z0-9-]{1,60}$/).optional(),
+    model: z.enum(["FREE", "ONE_TIME", "SUBSCRIPTION", "USAGE"]).optional(),
+    sort: z.enum(["popular", "newest", "rating", "sales", "trending"]).optional(),
+  }),
+  async ({ q, page, category, model, sort }) => {
+    const params = new URLSearchParams({ delivery: "LOCAL", ...(q ? { q } : {}), ...(page ? { page: String(page) } : {}), ...(category ? { category } : {}), ...(model ? { model } : {}), ...(sort ? { sort } : {}) });
+    return api().request("GET", `/api/v1/products?${params}`, undefined, { auth: false });
+  },
+);
+const slugSchema = z.string().regex(/^[a-z0-9-]{1,120}$/);
+handle("catalog:categories", none, async () => api().request("GET", "/api/v1/categories", undefined, { auth: false }));
+handle("catalog:me", z.object({ slug: slugSchema }), async ({ slug }) => api().get(`/api/v1/products/${slug}/me`));
+handle("catalog:favorite", z.object({ slug: slugSchema }), async ({ slug }) => api().post(`/api/v1/products/${slug}/favorite`, {}));
+handle("catalog:review", z.object({ slug: slugSchema, rating: z.number().int().min(1).max(5), title: z.string().max(120).optional(), body: z.string().max(4000) }), async ({ slug, ...review }) => api().post(`/api/v1/products/${slug}/reviews`, review));
+handle(
+  "catalog:report",
+  z.object({ productId: z.string().max(60), reason: z.enum(["illegal", "ip_infringement", "fraud", "spam", "harmful", "misleading", "other"]), details: z.string().max(2000).optional() }),
+  async ({ productId, reason, details }) => api().post("/api/v1/reports", { targetType: "PRODUCT", targetId: productId, reason, ...(details ? { details } : {}) }),
+);
+handle("me:favorites", none, async () => api().get("/api/v1/me/favorites"));
+handle("me:purchases", none, async () => api().get("/api/v1/me/purchases"));
+handle("me:recommendations", none, async () => api().get("/api/v1/me/recommendations"));
+const chatKey = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
+const chatMessage = z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(400_000) });
+handle("chat:list", z.object({ key: chatKey }), async ({ key }) => listConversations(key));
+handle("chat:get", z.object({ key: chatKey, id: z.string().uuid() }), async ({ key, id }) => getConversation(key, id));
+handle(
+  "chat:save",
+  z.object({ key: chatKey, conversation: z.object({ id: z.string().uuid(), title: z.string().max(200), createdAt: z.string().max(40), updatedAt: z.string().max(40), messages: z.array(chatMessage).max(2000) }) }),
+  async ({ key, conversation }) => (store.load().saveChats === false ? { ok: false } : saveConversation(key, conversation)),
+);
+handle("chat:delete", z.object({ key: chatKey, id: z.string().uuid() }), async ({ key, id }) => deleteConversation(key, id));
+handle("chat:clear", none, async () => clearConversations());
+handle("app:online", none, async () => {
+  const res = await fetch(`${store.getServer()}/api/v1/health`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return { online: Boolean(res?.ok) };
 });
 handle("catalog:product", z.object({ slug: z.string().max(120) }), async ({ slug }) => api().request("GET", `/api/v1/products/${encodeURIComponent(slug)}`, undefined, { auth: false }));
 
@@ -154,7 +197,14 @@ handle("orders:create", z.object({ planId: z.string().max(40), free: z.boolean()
 });
 handle("orders:status", z.object({ id: z.string().max(40) }), async ({ id }) => api().get(`/api/v1/orders/${id}`));
 
-handle("library:list", none, async () => syncLibrary());
+handle("library:list", none, async () => {
+  try {
+    return await syncLibrary();
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "network") return offlineLibrary();
+    throw e;
+  }
+});
 handle("library:install", z.object({ packageId: z.string().max(40) }), async ({ packageId }) => {
   const p = store.packages()[packageId];
   if (!p) throw new Error("not_in_library");
@@ -232,9 +282,15 @@ handle("run:send", z.object({ sessionId: z.string().uuid(), text: z.string().max
   if (!s) throw new Error("session_closed");
   if (s.runtime === "LLAMA_CPP") {
     const answer = await promptLlama(sessionId, text ?? "", (t) => send("run:token", { sessionId, text: t }), params);
-    return answer.json !== undefined ? { type: "json", data: answer.json, text: answer.text } : { type: "text", text: answer.text };
+    return answer.json !== undefined ? { type: "json", data: answer.json, text: answer.text, stats: answer.stats } : { type: "text", text: answer.text, stats: answer.stats };
   }
   return runWeb(sessionId, input ?? text ?? "");
+});
+handle("run:history", z.object({ sessionId: z.string().uuid(), messages: z.array(chatMessage).max(2000) }), async ({ sessionId, messages }) => {
+  const s = runSessions.get(sessionId);
+  if (!s) throw new Error("session_closed");
+  if (s.runtime !== "LLAMA_CPP") return { ok: true };
+  return restoreLlama(sessionId, messages);
 });
 handle("run:reset", z.object({ sessionId: z.string().uuid(), presetId: z.string().max(32).optional(), systemPrompt: z.string().max(20_000).optional() }), async ({ sessionId, presetId, systemPrompt }) => {
   const s = runSessions.get(sessionId);
@@ -420,6 +476,7 @@ handle("app:wipe", z.object({ confirm: z.literal(true) }), async () => {
   await api().post("/api/v1/me/api-key/revoke").catch(() => null);
   for (const id of Object.keys(store.packages())) await rm(path.join(store.modelsDir(), id), { recursive: true, force: true });
   await wipePersonal();
+  await clearConversations();
   await wipeImports();
   await rm(path.join(app.getPath("userData"), "aimarket.json"), { force: true });
   app.relaunch();

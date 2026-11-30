@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { Check, Cpu, FolderOpen, Keyboard, Languages, Laptop, RefreshCw, Server, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Check, Cpu, FolderOpen, Keyboard, Languages, Laptop, MessageSquare, RefreshCw, Server, ShieldCheck, TriangleAlert } from "lucide-react";
 import { LangContext, type Nav } from "../App";
 import { call, date, errorText, num } from "../lib";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle } from "../ui";
 import { lang, t } from "../i18n";
+import { useToast } from "../toast";
 
 interface Device { id: string; name: string; createdAt: string; lastSeenAt: string; revokedAt: string | null }
 
 export function Settings({ nav }: { nav: Nav }) {
   const { info } = nav;
+  const toast = useToast();
   const [server, setServer] = useState(info.serverUrl);
   const [devices, setDevices] = useState<Device[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +84,43 @@ export function Settings({ nav }: { nav: Nav }) {
             </Button>
           </div>
         </div>
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold"><MessageSquare className="size-4" aria-hidden /> {t("Conversations", "Conversations")}</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={info.saveChats}
+            onChange={async (e) => {
+              try {
+                await call("settings:set", { saveChats: e.target.checked });
+                await nav.refresh();
+              } catch (err) {
+                setError(errorText(err));
+              }
+            }}
+          />
+          {t("Garder mes conversations sur ce PC", "Keep my conversations on this PC")}
+        </label>
+        <p className="mt-1 text-xs text-muted-foreground">{t("Elles restent sur ce PC, chiffrées par Windows, et ne sont jamais envoyées. Vous les retrouvez dans la colonne de gauche de chaque IA.", "They stay on this PC, encrypted by Windows, and are never sent. You'll find them in the left column of each AI.")}</p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-3"
+          onClick={async () => {
+            if (!window.confirm(t("Effacer toutes les conversations enregistrées sur ce PC ?", "Delete all conversations saved on this PC?"))) return;
+            try {
+              await call("chat:clear");
+              toast(t("Conversations effacées.", "Conversations deleted."), "success");
+            } catch (err) {
+              setError(errorText(err));
+            }
+          }}
+        >
+          {t("Effacer toutes les conversations", "Delete all conversations")}
+        </Button>
       </Card>
 
       <Card className="p-5">

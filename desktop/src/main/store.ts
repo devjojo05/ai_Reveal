@@ -26,6 +26,7 @@ interface Persisted {
   clockHighWater?: number;
   personalModels?: import("./personal").PersonalModel[];
   lang?: "fr" | "en";
+  saveChats?: boolean;
   recent?: { key: string; title: string; at: string }[];
 }
 

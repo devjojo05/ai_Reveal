@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { FileUp, FolderUp, Link2, Play, Upload, Wand2, X } from "lucide-react";
 import type { Nav } from "../App";
 import type { AppInfo, ConvertPlan, HfFile, HfListing, PersonalModelInfo, Source, Unsupported } from "../../shared/ipc";
-import { bytes, call, ERRORS, errorText, on } from "../lib";
+import { bytes, call, ERRORS, errorText, on, plural } from "../lib";
 import { Alert, Badge, Button, Card, Input, PageTitle, Progress } from "../ui";
 import { useToast } from "../toast";
 import { t } from "../i18n";
@@ -75,7 +75,7 @@ export function SourceSummary({ source }: { source: Source }) {
     return (
       <p className="text-sm">
         <span className="font-semibold">{t("Code JavaScript / WebAssembly", "JavaScript / WebAssembly code")}</span>{" "}
-        <span className="text-muted-foreground">· {t("démarre par", "starts with")} {source.entry} · {source.files} {t("fichier(s)", "file(s)")} · {bytes(source.size)}{source.assets.length ? ` · ${source.assets.join(", ")}` : ""}</span>
+        <span className="text-muted-foreground">· {t("démarre par", "starts with")} {source.entry} · {plural(source.files, ["fichier", "fichiers"], ["file", "files"])} · {bytes(source.size)}{source.assets.length ? ` · ${source.assets.join(", ")}` : ""}</span>
         <span className="block truncate font-mono text-xs text-muted-foreground">{source.folder}</span>
       </p>
     );

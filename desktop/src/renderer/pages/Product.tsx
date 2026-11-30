@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Cpu, ExternalLink, HardDrive, MemoryStick, MessageSquare, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowLeft, Check, Cpu, Download, ExternalLink, Flag, Gauge, HardDrive, Heart, MemoryStick, MessageSquare, ShieldCheck, Smartphone, Star } from "lucide-react";
 import type { Nav } from "../App";
-import { bytes, call, errorText, money, num, serverAsset } from "../lib";
-import { Alert, Badge, Button, Card, FounderBadge, Logo, VerificationBadge } from "../ui";
-import type { ModelCard } from "../../shared/ipc";
+import { bytes, call, date, errorText, money, num, plural, serverAsset } from "../lib";
+import { Alert, Badge, Button, Card, Field, FounderBadge, Input, Logo, Select, Textarea, VerificationBadge } from "../ui";
+import type { LibraryItem, ModelCard } from "../../shared/ipc";
+import { bestFit, fitText } from "../compat";
+import { Rating } from "./Catalog";
+import { useToast } from "../toast";
 import { t } from "../i18n";
 
 interface ProductPage {
   id: string;
+  slug?: string;
   name: string;
   tagline: string;
   description: string;
@@ -18,6 +22,10 @@ interface ProductPage {
   plans: { id: string; name: string; kind: string; priceAmount: string; currency: string; interval: string | null; licenseDays: number | null; features: string[] }[];
   activeVersion: { version: string } | null;
   verification: "auto" | "manual" | null;
+  ratingSum?: number;
+  ratingCount?: number;
+  usersCount?: number;
+  reviews?: { id: string; rating: number; title: string | null; body: string; createdAt: string; user: { displayName: string } }[];
   localPackage: {
     runtime: string;
     metadata: { totalSize?: string; model?: Record<string, unknown> };
@@ -44,17 +52,167 @@ interface Payment {
 const planPrice = (p: ProductPage["plans"][number]) =>
   p.kind === "FREE" ? t("Gratuit", "Free") : `${money(p.priceAmount, p.currency)}${p.interval === "MONTH" ? t(" / mois", " / month") : p.interval === "YEAR" ? t(" / an", " / year") : ""}`;
 
+interface Me { favorite: boolean; owner: boolean; owned: boolean; canReview: boolean; review: { rating: number; title: string | null; body: string } | null }
+
+const REASONS = (): [string, string][] => [
+  ["misleading", t("Ne fait pas ce qui est annoncé", "Doesn't do what it says")],
+  ["harmful", t("Contenu dangereux ou choquant", "Harmful or shocking content")],
+  ["ip_infringement", t("Copie le travail de quelqu'un d'autre", "Copies someone else's work")],
+  ["fraud", t("Arnaque", "Scam")],
+  ["other", t("Autre", "Other")],
+];
+
+function Reviews({ p, me, onSaved }: { p: ProductPage; me: Me | null; onSaved(): Promise<void> }) {
+  const toast = useToast();
+  const [rating, setRating] = useState(me?.review?.rating ?? 0);
+  const [title, setTitle] = useState(me?.review?.title ?? "");
+  const [body, setBody] = useState(me?.review?.body ?? "");
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reviews = p.reviews ?? [];
+  return (
+    <Card className="p-5">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold">{t("Avis", "Reviews")}</h2>
+        <Rating sum={p.ratingSum} count={p.ratingCount} />
+      </div>
+      {reviews.length === 0 && <p className="text-sm text-muted-foreground">{t("Personne n'a encore donné son avis.", "Nobody has reviewed it yet.")}</p>}
+      <ul className="flex flex-col divide-y divide-line-soft">
+        {reviews.map((r) => (
+          <li key={r.id} className="py-3 text-sm">
+            <p className="flex items-center gap-2">
+              <span className="flex" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`size-3 ${n <= r.rating ? "fill-current" : "text-muted-foreground"}`} aria-hidden />)}</span>
+              <span className="font-medium">{r.title}</span>
+            </p>
+            <p className="selectable mt-1 whitespace-pre-line">{r.body}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{r.user.displayName} · {date(r.createdAt)}</p>
+          </li>
+        ))}
+      </ul>
+      {me?.canReview && !open && (
+        <Button size="sm" variant="outline" className="mt-3" onClick={() => setOpen(true)}>
+          <Star className="size-3.5" aria-hidden /> {me.review ? t("Modifier mon avis", "Edit my review") : t("Donner mon avis", "Write a review")}
+        </Button>
+      )}
+      {open && (
+        <div className="mt-4 flex flex-col gap-3 border-t border-line-soft pt-4">
+          <div className="flex items-center gap-1" role="radiogroup" aria-label={t("Note", "Rating")}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button key={n} role="radio" aria-checked={rating === n} title={`${n}/5`} onClick={() => setRating(n)} className="p-0.5">
+                <Star className={`size-5 ${n <= rating ? "fill-current" : "text-muted-foreground"}`} aria-hidden />
+              </button>
+            ))}
+          </div>
+          <Input value={title} maxLength={120} placeholder={t("En quelques mots (facultatif)", "In a few words (optional)")} onChange={(e) => setTitle(e.target.value)} />
+          <Textarea value={body} maxLength={4000} placeholder={t("Qu'en pensez-vous ? (10 caractères au moins)", "What do you think? (at least 10 characters)")} onChange={(e) => setBody(e.target.value)} />
+          {error && <p className="text-xs font-semibold">{error}</p>}
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={busy || rating < 1 || body.trim().length < 10}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  await call("catalog:review", { slug: p.slug ?? "", rating, title: title.trim() || undefined, body: body.trim() });
+                  toast(t("Merci pour votre avis.", "Thanks for your review."), "success");
+                  setOpen(false);
+                  await onSaved();
+                } catch (e) {
+                  setError(errorText(e));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {t("Publier mon avis", "Post my review")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("Annuler", "Cancel")}</Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Report({ productId }: { productId: string }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("misleading");
+  const [details, setDetails] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!open) {
+    return (
+      <button className="flex items-center gap-1 self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => setOpen(true)}>
+        <Flag className="size-3" aria-hidden /> {t("Signaler un problème", "Report a problem")}
+      </button>
+    );
+  }
+  return (
+    <Card className="p-4">
+      <Field label={t("Quel est le problème ?", "What's wrong?")}>
+        <Select value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS().map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+      </Field>
+      <Textarea className="mt-2" value={details} maxLength={2000} placeholder={t("Détails (facultatif)", "Details (optional)")} onChange={(e) => setDetails(e.target.value)} />
+      {error && <p className="mt-2 text-xs font-semibold">{error}</p>}
+      <div className="mt-3 flex gap-2">
+        <Button
+          size="sm"
+          onClick={async () => {
+            try {
+              await call("catalog:report", { productId, reason, details: details.trim() || undefined });
+              toast(t("Merci : l'équipe va regarder.", "Thanks: the team will take a look."), "success");
+              setOpen(false);
+            } catch (e) {
+              setError(errorText(e));
+            }
+          }}
+        >
+          {t("Envoyer", "Send")}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("Annuler", "Cancel")}</Button>
+      </div>
+    </Card>
+  );
+}
+
 export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: { planId: string; subscriptionId: string } }) {
+  const toast = useToast();
   const [p, setP] = useState<ProductPage | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [installing, setInstalling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const polling = useRef(false);
 
+  const loadAll = async () => {
+    await Promise.all([
+      call<ProductPage>("catalog:product", { slug }).then(setP, (e) => setError(errorText(e))),
+      call<Me>("catalog:me", { slug }).then(setMe, () => undefined),
+    ]);
+  };
   useEffect(() => {
-    call<ProductPage>("catalog:product", { slug }).then(setP, (e) => setError(errorText(e)));
+    void loadAll();
   }, [slug]);
+  useEffect(() => {
+    if (status === "PAID") call<Me>("catalog:me", { slug }).then(setMe, () => undefined);
+  }, [status, slug]);
+
+  const installNow = async () => {
+    setInstalling(true);
+    try {
+      const lib = await call<LibraryItem[]>("library:list");
+      const item = lib.find((i) => i.slug === slug);
+      if (item?.packageId && item.install.state !== "installed") await call("library:install", { packageId: item.packageId });
+      nav.go({ name: "library" });
+    } catch (e) {
+      setError(errorText(e));
+      setInstalling(false);
+    }
+  };
 
   useEffect(() => {
     if (!payment || payment.order.status === "PAID" || polling.current) return;
@@ -99,6 +257,15 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
   const vram = nav.info.gpu?.vramGb ?? null;
   const vramOk = req?.minVramGb == null || (vram !== null && vram >= req.minVramGb);
   const ramOk = req?.minRamGb == null || nav.info.ramGb >= req.minRamGb;
+  const lp = p.localPackage;
+  const fit = lp && lp.runtime === "LLAMA_CPP"
+    ? bestFit(
+        lp.variants.length
+          ? lp.variants.map((v) => ({ sizeBytes: Number(v.sizeBytes), minRamGb: v.minRamGb, minVramGb: v.minVramGb }))
+          : lp.metadata.totalSize ? [{ sizeBytes: Number(lp.metadata.totalSize), minRamGb: req?.minRamGb ?? null, minVramGb: req?.minVramGb ?? null }] : [],
+        nav.info,
+      )
+    : null;
 
   return (
     <div className="fade-in">
@@ -107,7 +274,7 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
       </button>
       <div className="flex gap-5">
         <Logo src={serverAsset(nav.info.serverUrl, p.logoUrl)} name={p.name} size={72} />
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">{p.name}</h1>
           <p className="mt-1 text-muted-foreground">{p.tagline}</p>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -115,7 +282,30 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
             {p.creator.founder && <FounderBadge />}
             <span>{t("par", "by")} {p.creator.displayName} · version {p.activeVersion?.version ?? "—"} · {p.type}</span>
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Rating sum={p.ratingSum} count={p.ratingCount} />
+            {!!p.usersCount && <span className="text-xs text-muted-foreground">{plural(p.usersCount, ["utilisateur", "utilisateurs"], ["user", "users"])}</span>}
+          </div>
         </div>
+        {me && !me.owner && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            aria-pressed={me.favorite}
+            onClick={async () => {
+              try {
+                await call("catalog:favorite", { slug });
+                setMe({ ...me, favorite: !me.favorite });
+                toast(me.favorite ? t("Retirée des favoris.", "Removed from favorites.") : t("Ajoutée aux favoris.", "Added to favorites."), "success");
+              } catch (e) {
+                setError(errorText(e));
+              }
+            }}
+          >
+            <Heart className={`size-3.5 ${me.favorite ? "fill-current" : ""}`} aria-hidden /> {me.favorite ? t("Dans vos favoris", "In your favorites") : t("Favori", "Favorite")}
+          </Button>
+        )}
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
@@ -145,13 +335,13 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
                 {req?.minVramGb != null && (
                   <>
                     <dt className="flex items-center gap-2 text-muted-foreground"><MemoryStick className="size-4" aria-hidden /> {t("Mémoire vidéo", "Video memory")}</dt>
-                    <dd>{req.minVramGb} {t("Go conseillés · votre PC :", "GB recommended · your PC:")} {vram != null ? num(vram) : "?"} {t("Go", "GB")} {vramOk ? "✓" : t("(insuffisant)", "(not enough)")}</dd>
+                    <dd>{num(req.minVramGb)} {t("Go conseillés · votre PC :", "GB recommended · your PC:")} {vram != null ? num(vram) : "?"} {t("Go", "GB")} {vramOk ? "✓" : t("(insuffisant)", "(not enough)")}</dd>
                   </>
                 )}
                 {req?.minRamGb != null && (
                   <>
                     <dt className="text-muted-foreground">{t("Mémoire vive", "Memory")}</dt>
-                    <dd>{req.minRamGb} {t("Go conseillés · votre PC :", "GB recommended · your PC:")} {num(nav.info.ramGb)} {t("Go", "GB")} {ramOk ? "✓" : t("(insuffisant)", "(not enough)")}</dd>
+                    <dd>{num(req.minRamGb)} {t("Go conseillés · votre PC :", "GB recommended · your PC:")} {num(nav.info.ramGb)} {t("Go", "GB")} {ramOk ? "✓" : t("(insuffisant)", "(not enough)")}</dd>
                   </>
                 )}
               </dl>
@@ -200,6 +390,7 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
               </dl>
             </Card>
           )}
+          <Reviews key={`${me?.review?.rating ?? 0}-${p.ratingCount ?? 0}`} p={p} me={me} onSaved={loadAll} />
           {p.localPackage && (p.localPackage.starters.length > 0 || p.localPackage.presets.length > 0 || p.localPackage.jsonOutput) && (
             <Card className="p-5">
               <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><MessageSquare className="size-4" aria-hidden /> {t("Pour commencer", "Getting started")}</h2>
@@ -214,6 +405,20 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
 
         <div className="flex flex-col gap-3">
           {error && <Alert tone="danger">{error}</Alert>}
+          {fit && (
+            <Card className={`p-4 ${fit === "too_big" ? "border-2" : ""}`}>
+              <p className="flex items-center gap-2 text-sm font-semibold"><Gauge className="size-4" aria-hidden /> {fitText(fit).short}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{fitText(fit).long}</p>
+            </Card>
+          )}
+          {me?.owned && status !== "PAID" && !renew && (
+            <Card className="p-5">
+              <p className="text-sm font-semibold">{me.owner ? t("C'est votre IA.", "This is your AI.") : t("Déjà à vous.", "Already yours.")}</p>
+              <Button className="mt-3 w-full" size="sm" onClick={() => void installNow()} disabled={installing}>
+                <Download className="size-4" aria-hidden /> {installing ? t("Ouverture…", "Opening…") : t("Ouvrir dans la bibliothèque", "Open in the library")}
+              </Button>
+            </Card>
+          )}
           {payment && status !== "PAID" && payment.pay && (
             <Card className="p-5">
               <h2 className="text-sm font-semibold">{t("Paiement en crypto", "Crypto payment")}</h2>
@@ -228,12 +433,16 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
             </Card>
           )}
           {status === "PAID" && (
-            <Alert tone="success">
-              {t("Accès obtenu.", "Access granted.")} <button className="underline underline-offset-2" onClick={() => nav.go({ name: "library" })}>{t("Installer depuis la bibliothèque →", "Install from the library →")}</button>
-            </Alert>
+            <Card className="p-5">
+              <p className="flex items-center gap-2 text-sm font-semibold"><Check className="size-4" aria-hidden /> {t("C'est à vous.", "It's yours.")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("L'installation se fait sur ce PC, chiffrée. Vous pouvez continuer à naviguer pendant ce temps.", "It installs on this PC, encrypted. You can keep browsing meanwhile.")}</p>
+              <Button className="mt-3 w-full" onClick={() => void installNow()} disabled={installing}>
+                <Download className="size-4" aria-hidden /> {installing ? t("Lancement…", "Starting…") : t("Installer maintenant", "Install now")}
+              </Button>
+            </Card>
           )}
           {(status === "EXPIRED" || status === "CANCELED") && <Alert tone="warning">{t("La commande a expiré sans paiement confirmé. Vous pouvez recommencer.", "The order expired without a confirmed payment. You can try again.")}</Alert>}
-          {p.plans.map((plan) => (
+          {!(me?.owned && !renew) && p.plans.map((plan) => (
             <Card key={plan.id} className="p-5">
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="font-medium">{plan.name}</h3>
@@ -248,6 +457,7 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
             </Card>
           ))}
           <Badge tone="dashed">{t("Paiements uniquement en SOL ou USDC (Solana)", "Payments in SOL or USDC only (Solana)")}</Badge>
+          <Report productId={p.id} />
         </div>
       </div>
     </div>

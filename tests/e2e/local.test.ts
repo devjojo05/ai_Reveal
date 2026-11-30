@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
-import { BASE, Client } from "./helpers";
+import { BASE, Client, removeStoredFiles } from "./helpers";
 import { buildTinyModel } from "../fixtures/tiny-model.mjs";
 import { decryptFile } from "../../src/lib/packages/format";
 import { generateDeviceKeyPair, keyContext, openOnDevice } from "../../src/lib/packages/sealed";
@@ -80,6 +80,7 @@ afterAll(async () => {
     const ids = links.map((l) => l.userId);
     const creators = await db.creatorProfile.findMany({ where: { userId: { in: ids } }, select: { id: true } });
     await db.order.deleteMany({ where: { buyerId: { in: ids } } });
+    await removeStoredFiles(db, creators.map((c) => c.id));
     await db.product.deleteMany({ where: { creatorId: { in: creators.map((c) => c.id) } } });
     await db.cliDeviceRequest.deleteMany({ where: { userId: { in: ids } } });
     await db.user.deleteMany({ where: { id: { in: ids } } });

@@ -44,6 +44,10 @@ export function bytes(n: number): string {
 
 export const date = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
 export const num = (n: number) => n.toLocaleString(locale());
+export function plural(n: number, fr: [string, string], en: [string, string]) {
+  const french = lang() === "fr";
+  return `${num(n)} ${(french ? fr : en)[(french ? n >= 2 : n !== 1) ? 1 : 0]}`;
+}
 
 const MESSAGES: Record<string, [string, string]> = {
   network: ["Serveur injoignable. Vérifiez votre connexion ou l'adresse du serveur (Réglages).", "Server unreachable. Check your connection or the server address (Settings)."],
@@ -88,6 +92,10 @@ const MESSAGES: Record<string, [string, string]> = {
   update_invalid: ["Annonce de mise à jour invalide.", "Invalid update announcement."],
   no_update: ["Aucune mise à jour disponible.", "No update available."],
   validation: ["Vérifiez les champs du formulaire.", "Check the form fields."],
+  not_a_customer: ["Seules les personnes qui ont obtenu cette IA peuvent donner leur avis.", "Only people who got this AI can review it."],
+  own_product: ["Vous ne pouvez pas noter votre propre IA.", "You can't review your own AI."],
+  too_many_reports: ["Trop de signalements envoyés : réessayez dans une heure.", "Too many reports sent: try again in an hour."],
+  conversation_too_large: ["Conversation trop longue pour être enregistrée : commencez-en une nouvelle.", "Conversation too long to be saved: start a new one."],
   disk_full: ["Pas assez de place sur le disque : libérez de l'espace ou changez le dossier des modèles (Réglages).", "Not enough disk space: free some space or change the models folder (Settings)."],
   plan_unknown: ["Analyse expirée : ajoutez à nouveau le projet.", "Analysis expired: add the project again."],
   plan_running: ["Préparation déjà en cours.", "Preparation already running."],

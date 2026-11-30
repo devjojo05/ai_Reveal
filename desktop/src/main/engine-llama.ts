@@ -111,7 +111,7 @@ function effective(s: Open, params: GenerationParams) {
   };
 }
 
-export async function promptLlama(sessionId: string, text: string, onToken: (t: string) => void, params: GenerationParams = {}): Promise<{ text: string; json?: unknown }> {
+export async function promptLlama(sessionId: string, text: string, onToken: (t: string) => void, params: GenerationParams = {}): Promise<{ text: string; json?: unknown; stats?: { tokens: number; ms: number } }> {
   const s = sessions.get(sessionId);
   if (!s) throw new Error("session_closed");
   s.abort = new AbortController();
@@ -120,6 +120,8 @@ export async function promptLlama(sessionId: string, text: string, onToken: (t: 
     const keep = s.chat.getChatHistory().filter((m) => m.type === "system");
     s.chat.setChatHistory(keep);
   }
+  const t0 = Date.now();
+  let tokens = 0;
   try {
     const answer = await s.chat.prompt(text, {
       temperature: g.temperature,
@@ -134,15 +136,19 @@ export async function promptLlama(sessionId: string, text: string, onToken: (t: 
       signal: s.abort.signal,
       stopOnAbortSignal: true,
       onTextChunk: onToken,
+      onToken: (list) => {
+        tokens += list.length;
+      },
     });
+    const stats = { tokens, ms: Date.now() - t0 };
     if (s.grammar) {
       try {
-        return { text: answer, json: s.grammar.parse(answer) };
+        return { text: answer, json: s.grammar.parse(answer), stats };
       } catch {
-        return { text: answer };
+        return { text: answer, stats };
       }
     }
-    return { text: answer };
+    return { text: answer, stats };
   } finally {
     s.abort = null;
   }
@@ -159,6 +165,15 @@ export async function resetLlama(sessionId: string, opts: { presetId?: string; s
   await s.sequence.clearHistory();
   s.chat = await makeChat(s.model, s.sequence, custom ?? preset?.systemPrompt ?? s.config.systemPrompt);
   s.presetTemperature = preset?.temperature;
+  return { ok: true };
+}
+
+export function restoreLlama(sessionId: string, messages: { role: "user" | "assistant"; text: string }[]) {
+  const s = sessions.get(sessionId);
+  if (!s) throw new Error("session_closed");
+  s.abort?.abort();
+  const system = s.chat.getChatHistory().filter((m) => m.type === "system");
+  s.chat.setChatHistory([...system, ...messages.map((m) => (m.role === "user" ? { type: "user" as const, text: m.text } : { type: "model" as const, response: [m.text] }))]);
   return { ok: true };
 }
 

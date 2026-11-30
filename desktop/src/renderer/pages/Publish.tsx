@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FileBox, FolderGit2, FolderOpen, History, Play, Plus, Trash2, Upload, X } from "lucide-react";
 import { DROP_EVENT, type Nav } from "../App";
 import { ADJUSTABLE, type Adjustable, type DroppedFile, type ModelMeta, type PersonalModelInfo, type PublishForm, type RunUi, type Source } from "../../shared/ipc";
-import { bytes, call, errorText, on } from "../lib";
+import { bytes, call, errorText, on, plural } from "../lib";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Progress, Select, Textarea, VerificationBadge } from "../ui";
 import { Chat, type ChatSession } from "../Chat";
 import { useToast } from "../toast";
@@ -37,13 +37,13 @@ function VersionList({ productId }: { productId: string }) {
   if (!v) return <p className="py-2 text-xs text-muted-foreground">{t("Chargement…", "Loading…")}</p>;
   return (
     <div className="mt-2 flex flex-col gap-1 pb-2">
-      <p className="text-xs text-muted-foreground">{v.owners} {t("propriétaire(s)", "owner(s)")} · {v.devices} {t("appareil(s) installé(s)", "installed device(s)")}</p>
+      <p className="text-xs text-muted-foreground">{plural(v.owners, ["propriétaire", "propriétaires"], ["owner", "owners"])} · {plural(v.devices, ["appareil installé", "appareils installés"], ["installed device", "installed devices"])}</p>
       {v.versions.map((x) => (
         <div key={x.id} className="flex flex-wrap items-center gap-2 text-xs">
           <span className={`font-mono ${x.active ? "font-semibold" : ""}`}>{x.active ? "● " : "  "}v{x.version}</span>
           <span>{x.package ? PKG()[x.package.status] ?? x.package.status : "—"}</span>
           <VerificationBadge level={x.verification} />
-          {x.package && <span className="text-muted-foreground">{x.package.installs} {t("installation(s)", "install(s)")}</span>}
+          {x.package && <span className="text-muted-foreground">{plural(x.package.installs, ["installation", "installations"], ["install", "installs"])}</span>}
           {x.package?.status === "APPROVED" && !x.active && (
             <Button size="sm" variant="ghost" onClick={async () => { try { await call("studio:rollback", { productId, version: x.version }); await load(); } catch (e) { setError(errorText(e)); } }}>
               {t("Redistribuer cette version", "Redistribute this version")}
@@ -376,7 +376,7 @@ export function Publish({ nav, source }: { nav: Nav; source?: Source }) {
             <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-semibold"><FolderGit2 className="size-4" aria-hidden /> {project.name}</p>
-                <p className="mt-1 text-xs text-muted-foreground">v{project.version} · {project.runtime} · {project.plans} {t("offre(s)", "plan(s)")} · <span className="font-mono">{project.folder}</span></p>
+                <p className="mt-1 text-xs text-muted-foreground">v{project.version} · {project.runtime} · {plural(project.plans, ["offre", "offres"], ["plan", "plans"])} · <span className="font-mono">{project.folder}</span></p>
                 <p className="mt-1 text-xs text-muted-foreground">{t("Publié tel que décrit dans aimarket.json.", "Published as described in aimarket.json.")}</p>
               </div>
               <Button disabled={running} onClick={() => void publishProject()}><Upload className="size-4" aria-hidden /> {running ? t("Publication…", "Publishing…") : t("Publier ce projet", "Publish this project")}</Button>

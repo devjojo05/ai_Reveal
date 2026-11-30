@@ -1,8 +1,19 @@
 import { generateKeyPairSync, sign as edSign } from "node:crypto";
 import bs58 from "bs58";
 import { PublicKey } from "@solana/web3.js";
+import type { PrismaClient } from "@prisma/client";
+import type { S3Upload } from "../../src/server/packages/blob";
 
 export const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+
+export async function removeStoredFiles(db: PrismaClient, creatorIds: string[]) {
+  const { removeBlob } = await import("../../src/server/packages/blob");
+  const files = await db.packageFile.findMany({
+    where: { hosting: "PLATFORM", storageKey: { not: null }, package: { product: { creatorId: { in: creatorIds } } } },
+    select: { storageKey: true, s3Upload: true },
+  });
+  for (const f of files) await removeBlob(f.storageKey!, f.s3Upload as S3Upload | null);
+}
 
 export function makeWallet() {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
