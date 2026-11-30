@@ -15,7 +15,8 @@ import { aiPolicyReview, heuristicPolicy, licenseCheck, listingTexts } from "../
 import { createStreamDecryptor } from "@/lib/packages/format";
 import { ByteReader, readGguf, summarize, type ModelSummary } from "@/lib/packages/gguf";
 import { describeSource, fileSourceSchema, materialize } from "@/lib/packages/source";
-import { minFreeDiskBytes, platformSigningKey, storagePath } from "./common";
+import { minFreeDiskBytes, platformSigningKey } from "./common";
+import { readBlob } from "./blob";
 import { runModelVerifier, verifyTimeoutMs, type ModelVerifier, type ModelVerifyInfo } from "./model-verify";
 import { runWebVerifier, type WebVerifier } from "./web-verify";
 
@@ -72,7 +73,7 @@ function pullQueue(max = 4) {
 }
 
 async function* platformSource(storageKey: string): AsyncGenerator<Buffer> {
-  for await (const chunk of createReadStream(storagePath(storageKey), { highWaterMark: 1 << 20 })) yield chunk as Buffer;
+  yield* readBlob(storageKey);
 }
 
 async function* externalSource(rawUrl: string, fetchImpl: typeof fetch = guardedFetch): AsyncGenerator<Buffer> {

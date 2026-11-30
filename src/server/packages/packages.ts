@@ -1,4 +1,5 @@
 import { mkdir, open, rm } from "node:fs/promises";
+import { removeBlob, s3Enabled, writePart, type S3Upload } from "./blob";
 import { fileSourceSchema } from "@/lib/packages/source";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -340,32 +341,25 @@ export async function appendUpload(userId: string, packageId: string, fileId: st
 
   const parts = await rateLimit(`pkg-upload:${userId}`, 20_000, 86_400_000);
   if (!parts.allowed) throw new PackageError("rate_limited", 429);
-  await assertDiskSpace(BigInt(declaredLength));
+  if (!s3Enabled()) await assertDiskSpace(BigInt(declaredLength));
 
   return withLock(fileId, async () => {
     const current = await db.packageFile.findUniqueOrThrow({ where: { id: fileId } });
     if (offset !== current.uploadedBytes) throw new PackageError("offset_mismatch", 409, { uploadedBytes: current.uploadedBytes.toString() });
     if (offset + BigInt(declaredLength) > current.encryptedSize) throw new PackageError("upload_too_large", 413);
 
-    await mkdir(packageDir(), { recursive: true });
-    const target = storagePath(current.storageKey!);
-    const fh = await open(target, offset === 0n ? "w" : "r+");
-    let written = 0;
+    const last = offset + BigInt(declaredLength) === current.encryptedSize;
+    let result;
     try {
-      const reader = body.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (written + value.byteLength > declaredLength) throw new PackageError("upload_part_invalid", 400);
-        await fh.write(value, 0, value.byteLength, Number(offset) + written);
-        written += value.byteLength;
-      }
-    } finally {
-      await fh.close();
+      result = await writePart(current.storageKey!, offset, body, declaredLength, (current.s3Upload as S3Upload | null) ?? null, last);
+    } catch (e) {
+      if (e instanceof Error && e.message === "too_large") throw new PackageError("upload_part_invalid", 400);
+      throw e;
     }
+    const written = result.written;
     if (written !== declaredLength) throw new PackageError("upload_incomplete", 400, { uploadedBytes: current.uploadedBytes.toString() });
     const next = offset + BigInt(written);
-    const { count } = await db.packageFile.updateMany({ where: { id: fileId, uploadedBytes: offset }, data: { uploadedBytes: next } });
+    const { count } = await db.packageFile.updateMany({ where: { id: fileId, uploadedBytes: offset }, data: { uploadedBytes: next, ...(result.upload ? { s3Upload: last ? Prisma.DbNull : (result.upload as unknown as Prisma.InputJsonValue) } : {}) } });
     if (count !== 1) throw new PackageError("offset_mismatch", 409);
     return { uploadedBytes: next, complete: next === current.encryptedSize };
   });
@@ -385,7 +379,7 @@ export async function finalizePackage(userId: string, packageId: string, opts: {
 
 export async function deleteStoredFiles(packageId: string) {
   const files = await db.packageFile.findMany({ where: { packageId, hosting: "PLATFORM" } });
-  for (const f of files) if (f.storageKey) await rm(storagePath(f.storageKey), { force: true });
+  for (const f of files) if (f.storageKey) await removeBlob(f.storageKey, f.s3Upload as S3Upload | null);
 }
 
 export async function purgeOrphanPackageFiles(): Promise<number> {

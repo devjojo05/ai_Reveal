@@ -6,6 +6,7 @@ import { rateLimit } from "../rate-limit";
 import { isDevicePublicKey, keyContext, sealForDevice } from "@/lib/packages/sealed";
 import { signDocument, type Licence } from "@/lib/packages/signing";
 import { PackageError, requireSigningKey, storagePath } from "./common";
+import { downloadUrl } from "./blob";
 
 export const MAX_DEVICES = 3;
 export const LICENCE_MAX_DAYS = 30;
@@ -139,5 +140,7 @@ export async function fileForDownload(userId: string, fileId: string) {
   if (file.hosting === "EXTERNAL") return { redirect: file.url! };
   if (file.hosting === "SOURCE") throw new PackageError("file_from_source", 409);
   if (file.uploadedBytes !== file.encryptedSize) throw new PackageError("upload_incomplete", 409);
+  const remote = await downloadUrl(file.storageKey!);
+  if (remote) return { redirect: remote };
   return { path: storagePath(file.storageKey!), size: file.encryptedSize };
 }

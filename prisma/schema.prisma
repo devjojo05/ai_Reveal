@@ -1102,6 +1102,7 @@ model PackageFile {
   url             String?
   storageKey      String?         @unique
   source          Json?
+  s3Upload        Json?
   uploadedBytes   BigInt          @default(0)
   createdAt       DateTime        @default(now())
 
