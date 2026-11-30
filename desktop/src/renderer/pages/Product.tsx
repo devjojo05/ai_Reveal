@@ -44,7 +44,7 @@ function bestVariant(variants: NonNullable<ProductPage["localPackage"]>["variant
 }
 
 interface Payment {
-  order: { id: string; status: string };
+  order: { id: string; status: string; total?: string; discount?: string; currency?: string };
   pay?: { browserUrl: string; solanaPayUrl: string; mobileReachable: boolean };
   qr: string | null;
 }
@@ -186,6 +186,8 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
   const [payment, setPayment] = useState<Payment | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [promo, setPromo] = useState("");
+  const [promoOpen, setPromoOpen] = useState(false);
   const polling = useRef(false);
 
   const loadAll = async () => {
@@ -240,7 +242,7 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
     setError(null);
     setBusy(planId);
     try {
-      const r = await call<Payment>("orders:create", { planId, free, ...(renew && renew.planId === planId ? { renewSubscriptionId: renew.subscriptionId } : {}) });
+      const r = await call<Payment>("orders:create", { planId, free, ...(renew && renew.planId === planId ? { renewSubscriptionId: renew.subscriptionId } : {}), ...(!free && promo ? { discountCode: promo } : {}) });
       setPayment(r);
       setStatus(r.order.status);
       if (r.order.status === "PAID") await call("library:list");
@@ -422,6 +424,7 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
           {payment && status !== "PAID" && payment.pay && (
             <Card className="p-5">
               <h2 className="text-sm font-semibold">{t("Paiement en crypto", "Crypto payment")}</h2>
+              {payment.order.total && payment.order.currency && <p className="mt-1 text-sm font-medium tabular-nums">{t("À payer :", "To pay:")} {money(payment.order.total, payment.order.currency)}{payment.order.discount && payment.order.discount !== "0" ? ` (${t("remise", "discount")} ${money(payment.order.discount, payment.order.currency)})` : ""}</p>}
               <p className="mt-1 text-xs text-muted-foreground">{t("Signez dans votre wallet. L'accès s'ouvre dès que la blockchain confirme le paiement (environ 30 secondes).", "Sign in your wallet. Access opens as soon as the blockchain confirms the payment (about 30 seconds).")}</p>
               {payment.qr && <img src={payment.qr} alt="QR Solana Pay" className="mx-auto mt-4 size-48 border border-foreground" />}
               <p className="mt-2 flex items-center justify-center gap-1 text-xs text-muted-foreground"><Smartphone className="size-3.5" aria-hidden /> {t("Phantom ou Solflare mobile", "Phantom or Solflare mobile")}</p>
@@ -442,6 +445,15 @@ export function Product({ nav, slug, renew }: { nav: Nav; slug: string; renew?: 
             </Card>
           )}
           {(status === "EXPIRED" || status === "CANCELED") && <Alert tone="warning">{t("La commande a expiré sans paiement confirmé. Vous pouvez recommencer.", "The order expired without a confirmed payment. You can try again.")}</Alert>}
+          {!(me?.owned && !renew) && p.plans.some((pl) => pl.kind !== "FREE") && (
+            promoOpen ? (
+              <Field label={t("Code promo", "Promo code")} hint={t("Appliqué au moment d'acheter.", "Applied when you buy.")}>
+                <Input value={promo} maxLength={30} placeholder="BIENVENUE" className="font-mono" autoFocus onChange={(e) => setPromo(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))} />
+              </Field>
+            ) : (
+              <button className="self-start text-xs underline underline-offset-2" onClick={() => setPromoOpen(true)}>{t("J'ai un code promo", "I have a promo code")}</button>
+            )
+          )}
           {!(me?.owned && !renew) && p.plans.map((plan) => (
             <Card key={plan.id} className="p-5">
               <div className="flex items-baseline justify-between gap-2">

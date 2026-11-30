@@ -51,6 +51,8 @@ export const CHANNELS = [
   "program:withdraw",
   "program:code",
   "program:redeem",
+  "codes:list",
+  "codes:save",
   "add:pick",
   "add:detect",
   "add:hfList",

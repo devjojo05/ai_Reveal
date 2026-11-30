@@ -1,7 +1,7 @@
 import { db } from "../db";
 
 export async function todo() {
-  const [packages, products, program, payouts, commissions, reports, disputes, stuck] = await Promise.all([
+  const [packages, products, program, payouts, commissions, reports, disputes, stuck, toVerify] = await Promise.all([
     db.modelPackage.count({ where: { status: "IN_REVIEW" } }),
     db.product.count({ where: { status: "PENDING_REVIEW" } }),
     db.programApplication.count({ where: { status: "PENDING" } }),
@@ -10,8 +10,27 @@ export async function todo() {
     db.report.count({ where: { status: "OPEN" } }),
     db.dispute.count({ where: { status: "OPEN" } }),
     db.product.count({ where: { status: "DRAFT", versions: { none: {} }, createdAt: { lt: new Date(Date.now() - 3_600_000) } } }),
+    db.product.count({ where: toVerifyWhere }),
   ]);
-  return { packages, products, program, payouts, commissions, reports, disputes, stuck };
+  return { packages, products, program, payouts, commissions, reports, disputes, stuck, toVerify };
+}
+
+const toVerifyWhere = { status: "PUBLISHED" as const, activeVersion: { is: { manualVerifiedAt: null, OR: [{ package: { is: null } }, { package: { is: { status: "APPROVED" as const } } }] } } };
+
+export async function verificationQueue() {
+  const select = {
+    id: true,
+    name: true,
+    slug: true,
+    salesCount: true,
+    creator: { select: { handle: true, displayName: true } },
+    activeVersion: { select: { id: true, version: true, createdAt: true, manualVerifiedAt: true, package: { select: { runtime: true, status: true } } } },
+  };
+  const [pending, verified] = await Promise.all([
+    db.product.findMany({ where: toVerifyWhere, orderBy: [{ salesCount: "desc" }, { createdAt: "asc" }], take: 200, select }),
+    db.product.findMany({ where: { status: "PUBLISHED", activeVersion: { is: { manualVerifiedAt: { not: null } } } }, orderBy: { activeVersion: { manualVerifiedAt: "desc" } }, take: 30, select }),
+  ]);
+  return { pending, verified };
 }
 
 export async function search(q: string) {

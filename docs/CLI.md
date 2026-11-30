@@ -266,7 +266,7 @@ Réglages d'un modèle `llama.cpp` :
    - **contenu** : la fiche, les prompts, les modes, les suggestions et la fiche du modèle passent des règles automatiques (abus sur mineurs, logiciels malveillants, armes, demande de phrase de récupération, clé secrète oubliée…), puis une relecture par Claude si la plateforme l'a configurée ;
    - **licence** : comparée à vos offres.
 4. **Décision** :
-   - tout réussi : la version est **signée et distribuée** aux acheteurs, avec le badge **orange** « Vérifiée automatiquement ». L'équipe peut ensuite la vérifier à la main : badge **vert** « Vérifiée par l'équipe » ;
+   - tout réussi : la version est **signée et distribuée** aux acheteurs, avec le badge **orange** « Vérifiée automatiquement ». L'équipe peut ensuite la vérifier à la main : coche **bleue** « Vérifiée par l'équipe » ;
    - un contrôle échoue : la version est **refusée**, avec les raisons. Corrigez puis relancez `aimarket deploy` : une version jamais distribuée est **remplacée sous le même numéro** ;
    - un contrôle n'a pas pu avoir lieu sur ce serveur (modèle plus gros que la limite de test, navigateur ou antivirus absent…) : la version attend un administrateur.
 
@@ -314,7 +314,7 @@ Avec `--submit`, la fiche passe par la vérification automatique : contenu relu,
 | Commande | Rôle |
 |---|---|
 | `aimarket status` | Statut (brouillon, en vérification, publié, refusé avec le motif), version active, offres, détail de chaque contrôle |
-| `aimarket versions` | IA locale : versions, décision, badge orange ou vert, installations ; `versions rm <version>` |
+| `aimarket versions` | IA locale : versions, décision, badge orange ou bleu, installations ; `versions rm <version>` |
 | `aimarket rollback <version>` | IA locale : redistribue une version précédente déjà validée |
 | `aimarket test "message"` | Appelle la version active. Aucun quota n'est consommé, mais le coût du fournisseur reste à votre charge. |
 | `aimarket logs [--limit 20]` | Dernières exécutions : statut, unités, latence, origine, code d'erreur. Le contenu des échanges n'est jamais stocké. |

@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
-import { Award, ShieldCheck } from "lucide-react";
+import { Award, BadgeCheck, ShieldCheck } from "lucide-react";
 import { t } from "./i18n";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -116,10 +116,10 @@ export function VerificationBadge({ level }: { level: "auto" | "manual" | null |
   const manual = level === "manual";
   return (
     <span
-      className={cx("inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs font-medium", manual ? "border-[#15803d] bg-[#f0fdf4] text-[#15803d]" : "border-[#c2410c] bg-[#fff7ed] text-[#c2410c]")}
+      className={cx("inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs font-medium", manual ? "border-[#1d4ed8] bg-[#eff6ff] text-[#1d4ed8]" : "border-[#c2410c] bg-[#fff7ed] text-[#c2410c]")}
       title={manual ? t("Contrôlée automatiquement puis examinée par l'équipe", "Checked automatically, then reviewed by the team") : t("Contrôlée automatiquement : modèle chargé et testé, code exécuté sans réseau, contenu et licence relus", "Checked automatically: model loaded and tested, code run offline, content and licence reviewed")}
     >
-      <ShieldCheck className="size-3.5" aria-hidden />
+      {manual ? <BadgeCheck className="size-3.5" aria-hidden /> : <ShieldCheck className="size-3.5" aria-hidden />}
       {manual ? t("Vérifiée par l'équipe", "Verified by the team") : t("Vérifiée automatiquement", "Verified automatically")}
     </span>
   );

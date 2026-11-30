@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, ExternalLink, FileBox, ShieldCheck, Upload } from "lucide-react";
 import type { Nav } from "../App";
 import { call, copy, num } from "../lib";
-import { Button, Card, PageTitle } from "../ui";
+import { Badge, Button, Card, FounderBadge, PageTitle, VerificationBadge } from "../ui";
+import { FitBadge, fitText, type Fit } from "../compat";
 import { useToast } from "../toast";
 import { t } from "../i18n";
 
@@ -12,6 +13,7 @@ const SECTIONS = (): [string, string][] => [
   ["essayer", t("2. L'essayer chez vous", "2. Try it at home")],
   ["publier", t("3. Le publier", "3. Publish it")],
   ["verification", t("4. Ce que la plateforme vérifie", "4. What the platform checks")],
+  ["badges", t("Les badges", "The badges")],
   ["refus", t("5. Corriger un refus", "5. Fix a rejection")],
   ["versions", t("6. Mettre à jour", "6. Update")],
   ["web", t("7. Un modèle en code (JS / WASM)", "7. A code model (JS / WASM)")],
@@ -94,7 +96,7 @@ export function Guide({ nav, section }: { nav: Nav; section?: string }) {
 
         <div className="flex min-w-0 flex-col gap-12">
           <Section id="facons" title={title("facons")}>
-            <p>{t("Tout passe par l'onglet Ajouter : un fichier, un dossier, une archive .zip ou un lien Hugging Face. L'app reconnaît ce que c'est, puis vous choisissez.", "Everything goes through the Add tab: a file, a folder, a .zip archive or a Hugging Face link. The app recognises what it is, then you choose.")}</p>
+            <p>{t("Tout passe par l'onglet Publier : un fichier, un dossier, une archive .zip ou un lien Hugging Face. L'app reconnaît ce que c'est, puis vous choisissez.", "Everything goes through the Publish tab: a file, a folder, a .zip archive or a Hugging Face link. The app recognises what it is, then you choose.")}</p>
             <div className="grid grid-cols-2 gap-3">
               <Card className="p-4">
                 <p className="font-medium">{t("Pour vous seul", "Just for you")}</p>
@@ -168,10 +170,33 @@ export function Guide({ nav, section }: { nav: Nav; section?: string }) {
               ))}
             </ul>
             <p>
-              {t("Tout est bon : la version est signée et publiée avec le badge", "All good: the version is signed and published with the badge")} <span className="rounded-full border border-[#c2410c] bg-[#fff7ed] px-2 text-xs font-medium text-[#c2410c]">{t("Vérifiée automatiquement", "Verified automatically")}</span>.{" "}
-              {t("L'équipe peut ensuite l'examiner : badge", "The team can then review it: badge")} <span className="rounded-full border border-[#15803d] bg-[#f0fdf4] px-2 text-xs font-medium text-[#15803d]">{t("Vérifiée par l'équipe", "Verified by the team")}</span>.{" "}
+              {t("Tout est bon : la version est signée et publiée avec le badge", "All good: the version is signed and published with the badge")} <VerificationBadge level="auto" />.{" "}
+              {t("L'équipe peut ensuite l'examiner : badge", "The team can then review it: badge")} <VerificationBadge level="manual" /> <button className="underline underline-offset-2" onClick={() => go("badges")}>{t("ce que veulent dire les badges", "what the badges mean")}</button>.{" "}
               {t("Si un contrôle ne peut pas se faire sur le serveur (modèle de plus de 16 Go par exemple), la version attend un administrateur.", "If a check cannot run on the server (a model over 16 GB for example), the version waits for an admin.")}
             </p>
+          </Section>
+
+          <Section id="badges" title={title("badges")}>
+            <p>{t("Ces petites étiquettes apparaissent sur les cartes du catalogue, les fiches et la bibliothèque.", "These small labels appear on catalog cards, listings and in the library.")}</p>
+            <dl className="flex flex-col gap-4">
+              {([
+                [<VerificationBadge key="a" level="auto" />, t("Contrôlée par la plateforme avant sa mise en ligne : modèle réellement chargé et testé, code exécuté sans accès au réseau, fiche et licence relues. Toutes les IA du catalogue ont au moins ce badge.", "Checked by the platform before going online: model really loaded and tested, code run with no network access, listing and licence reviewed. Every AI in the catalog has at least this badge.")],
+                [<VerificationBadge key="m" level="manual" />, t("La coche bleue : en plus du contrôle automatique, un membre de l'équipe a examiné cette version à la main (essai, fiche, licence, créateur). Une nouvelle version repart en orange jusqu'au prochain examen.", "The blue check: on top of the automatic check, a team member reviewed this version by hand (trial, listing, licence, creator). A new version goes back to orange until the next review.")],
+                [<FounderBadge key="f" />, t("Un des premiers créateurs d'ai_Reveal (programme créateur, 100 places).", "One of ai_Reveal's first creators (creator program, 100 seats).")],
+                [<Badge key="d" tone="dashed">{t("Démonstration", "Demo")}</Badge>, t("Une IA d'exemple publiée par l'équipe pour essayer l'app.", "A sample AI published by the team to try the app.")],
+              ] as const).map(([badge, text], i) => (
+                <div key={i} className="grid grid-cols-[190px_1fr] items-start gap-3">
+                  <dt>{badge}</dt>
+                  <dd className="text-muted-foreground">{text}</dd>
+                </div>
+              ))}
+              {(["gpu", "cpu", "tight", "too_big"] as Fit[]).map((f) => (
+                <div key={f} className="grid grid-cols-[190px_1fr] items-start gap-3">
+                  <dt><FitBadge fit={f} /></dt>
+                  <dd className="text-muted-foreground">{fitText(f).long} {t("Calculé avec la mémoire de ce PC.", "Worked out from this PC's memory.")}</dd>
+                </div>
+              ))}
+            </dl>
           </Section>
 
           <Section id="refus" title={title("refus")}>

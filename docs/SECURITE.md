@@ -170,7 +170,7 @@ L'app de bureau n'a aucune vulnérabilité dans ce qu'elle embarque (`npm audit 
 
 ## Vérification automatique des publications (phase 14)
 
-La validation manuelle est remplacée par une vérification automatique approfondie ; un administrateur ne tranche que les cas où un contrôle indispensable n'a pas pu avoir lieu, et peut vérifier une version publiée (badge vert).
+La validation manuelle est remplacée par une vérification automatique approfondie ; un administrateur ne tranche que les cas où un contrôle indispensable n'a pas pu avoir lieu, et peut vérifier une version publiée (badge bleu).
 
 | Risque | Mesure | Code |
 |---|---|---|

@@ -465,6 +465,33 @@ const discountSchema = z
     if (d.startsAt && d.endsAt && d.endsAt <= d.startsAt) ctx.addIssue({ code: "custom", path: ["endsAt"], message: "end_before_start" });
   });
 
+function decimalOf(amount: bigint, currency: Currency) {
+  const decimals = CURRENCIES[currency].decimals;
+  const base = 10n ** BigInt(decimals);
+  const frac = (amount % base).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return frac ? `${amount / base}.${frac}` : `${amount / base}`;
+}
+
+export async function listDiscounts(userId: string) {
+  const creator = await requireCreator(userId);
+  const rows = await db.discountCode.findMany({ where: { creatorId: creator.id }, orderBy: { createdAt: "desc" }, take: 200, include: { product: { select: { name: true } } } });
+  return rows.map((d) => ({
+    id: d.id,
+    code: d.code,
+    productId: d.productId,
+    productName: d.product?.name ?? null,
+    percent: d.percentBps != null ? d.percentBps / 100 : null,
+    amountOff: d.amountOff != null && d.currency && isCurrency(d.currency) ? decimalOf(d.amountOff, d.currency) : null,
+    currency: d.currency,
+    maxRedemptions: d.maxRedemptions,
+    redemptions: d.redemptions,
+    autoApply: d.autoApply,
+    startsAt: d.startsAt,
+    endsAt: d.endsAt,
+    active: d.active,
+  }));
+}
+
 export async function upsertDiscount(userId: string, discountId: string | null, raw: unknown) {
   const creator = await requireCreator(userId);
   const d = parse(discountSchema, raw);

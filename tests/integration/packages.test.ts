@@ -371,7 +371,7 @@ describe("vérification automatique approfondie", () => {
     expect(checkOf(okay.checked, "policy:ai")?.status).toBe("ok");
   });
 
-  it("contrôle indispensable impossible : en attente ; l'administrateur tranche (badge vert) ou relance", async () => {
+  it("contrôle indispensable impossible : en attente ; l'administrateur tranche (badge bleu) ou relance", async () => {
     await withSetting("review.ai_policy", "required", async () => {
       const { user, product } = await localProduct();
       const { pkg, checked } = await publishModel(user.id, product.id, "1.0.0", await makeModel("hold.gguf"));

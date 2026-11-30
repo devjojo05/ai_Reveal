@@ -97,7 +97,7 @@ Next.js 16, TypeScript strict, Tailwind 4, PostgreSQL et Prisma. Design system c
 
 ## Phase 14 : vérification automatique et options des développeurs (version 1.1) ✅ / 🔌
 - ✅ Vérification automatique à la place de la validation manuelle : modèle chargé par le vrai moteur llama.cpp dans un processus isolé (tenseurs, tokeniseur, génération, schéma JSON, ressources mesurées) ; IA en code exécutée dans Chromium sans réseau (toute tentative de connexion vaut refus) ; règles de contenu ; licence comparée aux offres ; essai réel du connecteur des IA exécutées par la plateforme.
-- ✅ Décision : publication automatique (badge orange), refus avec les raisons, ou attente d'un administrateur si un contrôle indispensable n'a pas pu avoir lieu. Vérification manuelle facultative (badge vert). Réglages `review.*` dans `/admin/packages`.
+- ✅ Décision : publication automatique (badge orange), refus avec les raisons, ou attente d'un administrateur si un contrôle indispensable n'a pas pu avoir lieu. Vérification manuelle facultative (badge bleu). Réglages `review.*` dans `/admin/packages`.
 - ✅ Options des développeurs : variantes (plusieurs GGUF, la bonne est conseillée selon le PC et seule elle est téléchargée), valeurs de génération, réglages laissés à l'utilisateur, modes, suggestions, réponses JSON imposées, fiche du modèle, essai local dans l'app avant publication, versions (remplacement d'une version refusée, suppression, retour arrière), installations par version.
 - ✅ App de bureau et CLI 1.1.0.
 - 🔌 Relecture des fiches par Claude : `ANTHROPIC_API_KEY` à configurer sur le serveur (sinon règles automatiques seules, ou attente si `review.ai_policy` vaut `required`).

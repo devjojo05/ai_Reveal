@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Boxes, FileDown, Library as LibraryIcon, LogOut, Megaphone, Moon, Plus, Search, Settings as SettingsIcon, Store, Sun, Upload, WifiOff } from "lucide-react";
+import { BookOpen, Boxes, FileDown, Library as LibraryIcon, LogOut, Megaphone, Moon, Plus, Search, Settings as SettingsIcon, Store, Sun, Ticket, Upload, WifiOff } from "lucide-react";
 import type { AppInfo, DroppedFile, LibraryItem, PersonalModelInfo, Source } from "../shared/ipc";
 import { call, errorText } from "./lib";
 import { lang, setLang, t, type Lang } from "./i18n";
@@ -13,6 +13,7 @@ import { Publish } from "./pages/Publish";
 import { Settings } from "./pages/Settings";
 import { Guide } from "./pages/Guide";
 import { Program } from "./pages/Program";
+import { Codes } from "./pages/Codes";
 import { Add } from "./pages/Add";
 import { Creator } from "./pages/Creator";
 import { UpdateBanner, useUpdate } from "./Update";
@@ -28,6 +29,7 @@ export type Route =
   | { name: "creator" }
   | { name: "guide"; section?: string }
   | { name: "program" }
+  | { name: "codes" }
   | { name: "settings" };
 
 export interface Nav {
@@ -109,9 +111,9 @@ function Shell() {
         e.preventDefault();
         setPalette((v) => !v);
       } else if (e.key === "Escape") setPalette(false);
-      else if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key)) {
+      else if ((e.ctrlKey || e.metaKey) && /^[1-7]$/.test(e.key)) {
         e.preventDefault();
-        const order = ["library", "catalog", "publish", "program", "guide", "settings"] as const;
+        const order = ["library", "catalog", "publish", "program", "codes", "guide", "settings"] as const;
         setRoute({ name: order[Number(e.key) - 1]! } as Route);
       }
     };
@@ -191,8 +193,9 @@ function Shell() {
     { key: "catalog", label: t("Catalogue", "Catalog"), icon: Store, shortcut: 2 },
     { key: "publish", label: t("Publier", "Publish"), icon: Upload, shortcut: 3 },
     { key: "program", label: t("Programme créateur", "Creator program"), icon: Megaphone, shortcut: 4 },
-    { key: "guide", label: t("Guide", "Guide"), icon: BookOpen, shortcut: 5 },
-    { key: "settings", label: t("Réglages", "Settings"), icon: SettingsIcon, shortcut: 6 },
+    { key: "codes", label: t("Mes codes", "My codes"), icon: Ticket, shortcut: 5 },
+    { key: "guide", label: t("Guide", "Guide"), icon: BookOpen, shortcut: 6 },
+    { key: "settings", label: t("Réglages", "Settings"), icon: SettingsIcon, shortcut: 7 },
   ] as const;
   const active = route.name === "product" ? "catalog" : route.name === "run" || route.name === "personal" ? "library" : route.name === "creator" ? "program" : route.name === "add" ? "publish" : route.name;
   const fullHeight = route.name === "run" || route.name === "personal";
@@ -265,6 +268,7 @@ function Shell() {
           {route.name === "guide" && <Guide nav={nav} section={route.section} />}
           {route.name === "settings" && <Settings nav={nav} />}
           {route.name === "program" && <Program nav={nav} />}
+          {route.name === "codes" && <Codes nav={nav} />}
         </div>
         </div>
       </main>
@@ -296,7 +300,7 @@ function Palette({ nav, close }: { nav: Nav; close: () => void }) {
   const actions: { label: string; hint: string; run: () => void }[] = [
     ...lib.filter((i) => i.install.state === "installed" && i.packageId && match(i.name)).map((i) => ({ label: `${t("Lancer", "Open")} ${i.name}`, hint: t("Bibliothèque", "Library"), run: () => nav.go({ name: "run", packageId: i.packageId!, title: i.name, productId: i.productId }) })),
     ...mine.filter((m) => match(m.name)).map((m) => ({ label: `${t("Lancer", "Open")} ${m.name}`, hint: t("Mes modèles", "My models"), run: () => nav.go({ name: "personal", id: m.id, title: m.name }) })),
-    ...([[t("Bibliothèque", "Library"), "library"], [t("Catalogue", "Catalog"), "catalog"], [t("Publier", "Publish"), "publish"], [t("Devenir créateur", "Become a creator"), "creator"], [t("Programme créateur", "Creator program"), "program"], [t("Guide", "Guide"), "guide"], [t("Réglages", "Settings"), "settings"]] as const).filter(([l]) => match(l)).map(([l, r]) => ({ label: l, hint: t("Aller à", "Go to"), run: () => nav.go({ name: r } as Route) })),
+    ...([[t("Bibliothèque", "Library"), "library"], [t("Catalogue", "Catalog"), "catalog"], [t("Publier", "Publish"), "publish"], [t("Devenir créateur", "Become a creator"), "creator"], [t("Programme créateur", "Creator program"), "program"], [t("Mes codes", "My codes"), "codes"], [t("Guide", "Guide"), "guide"], [t("Réglages", "Settings"), "settings"]] as const).filter(([l]) => match(l)).map(([l, r]) => ({ label: l, hint: t("Aller à", "Go to"), run: () => nav.go({ name: r } as Route) })),
     ...(q ? [{ label: t(`Chercher « ${q} » au catalogue`, `Search "${q}" in the catalog`), hint: t("Catalogue", "Catalog"), run: () => nav.go({ name: "catalog", q }) }] : []),
   ].slice(0, 9);
   const choose = (i: number) => {

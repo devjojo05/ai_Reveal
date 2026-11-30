@@ -127,7 +127,7 @@ describe("IA locale de bout en bout", () => {
     expect(r.out).toContain("version 1.0.0 inchangée");
   }, 60_000);
 
-  it("la fiche est publiée sans intervention humaine (badge orange) ; l'équipe peut la vérifier (badge vert)", async () => {
+  it("la fiche est publiée sans intervention humaine (badge orange) ; l'équipe peut la vérifier (badge bleu)", async () => {
     let product = await db.product.findUniqueOrThrow({ where: { id: ctx.productId } });
     for (let i = 0; i < 100 && product.status !== "PUBLISHED"; i++) {
       await new Promise((r) => setTimeout(r, 200));
@@ -150,7 +150,7 @@ describe("IA locale de bout en bout", () => {
     const verify = await dev.call(`/api/v1/admin/versions/${product.activeVersionId}`, { body: { verified: true } });
     expect(verify.status).toBe(200);
     expect((await dev.call(`/api/v1/products/${ctx.slug}`)).json.data.verification).toBe("manual");
-    expect((await cli(["versions"])).out).toContain("vert (équipe)");
+    expect((await cli(["versions"])).out).toContain("bleu (équipe)");
   }, 60_000);
 
   it("l'acheteur obtient l'IA, reçoit une clé pour son seul appareil, télécharge et déchiffre le modèle", async () => {

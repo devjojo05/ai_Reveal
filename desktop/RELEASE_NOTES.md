@@ -1,6 +1,4 @@
-- Catalogue plus pratique : filtres Gratuit, « Tourne sur ce PC », catégories, tri, favoris et une sélection « Pour vous ».
-- Chaque fiche dit en clair si l'IA tournera bien sur votre PC. Vous voyez les avis, vous pouvez donner le vôtre ou signaler un problème.
-- Après un achat, le bouton « Installer maintenant » lance l'installation tout de suite.
-- Vos conversations restent sur ce PC, chiffrées, et se retrouvent dans la colonne de gauche. Réponses mises en forme, bouton Régénérer, vitesse affichée.
-- Sans connexion, vos IA installées marchent toujours. Un bandeau discret vous le signale.
-- Bibliothèque : vos achats et vos factures au même endroit.
+- Nouveau menu « Mes codes » : les ambassadeurs changent leur code en un clic, les créateurs créent, modifient et coupent les codes promo de leurs IA.
+- Sur la fiche d'une IA payante, « J'ai un code promo » : la remise s'affiche avant de payer.
+- La vérification par l'équipe s'affiche maintenant avec une coche bleue.
+- Le Guide explique chaque badge : orange, coche bleue, créateur fondateur, compatibilité avec votre PC.

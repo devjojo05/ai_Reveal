@@ -4,6 +4,7 @@ import { getDictionary } from "@/i18n/server";
 import { productDetail } from "@/server/admin/insights";
 import { bytesFmt, dateFmt, money } from "@/lib/format";
 import { ActionButton } from "@/components/forms/api-form";
+import { VerificationBadge } from "@/components/verification-badge";
 import { Alert, Badge } from "@/components/ui/primitives";
 import { Empty, PageHeader, Section, Stat, StatGrid } from "@/components/ui/kit";
 
@@ -53,6 +54,12 @@ export default async function AdminProduct({ params }: { params: Promise<{ id: s
                 <div className="flex flex-wrap items-center gap-3">
                   <span className={`font-mono ${v.id === p.activeVersionId ? "font-semibold" : ""}`}>v{v.version}{v.id === p.activeVersionId ? ` · ${L("active", "active")}` : ""}</span>
                   {v.package && <Badge variant="outline">{v.package.status}</Badge>}
+                  {v.id === p.activeVersionId && p.status === "PUBLISHED" && (!v.package || v.package.status === "APPROVED") && <VerificationBadge level={v.manualVerifiedAt ? "manual" : "auto"} labels={{ auto: t.site.verifiedAuto, manual: t.site.verifiedManual }} />}
+                  {v.id === p.activeVersionId && p.status === "PUBLISHED" && (!v.package || v.package.status === "APPROVED") && (
+                    v.manualVerifiedAt
+                      ? <ActionButton endpoint={`/api/v1/admin/versions/${v.id}`} body={{ verified: false }} label={t.adminx.pkg.unverify} confirmText={L("Retirer la coche bleue ? L'IA repasse en badge orange.", "Remove the blue check? The AI goes back to the orange badge.")} />
+                      : <ActionButton endpoint={`/api/v1/admin/versions/${v.id}`} body={{ verified: true }} label={L("Vérifier manuellement", "Verify manually")} variant="default" confirmText={t.adminx.pkg.verifyConfirm} />
+                  )}
                   {v.package && <span className="text-xs text-muted-foreground">{bytesFmt(v.package.files.reduce((n, f) => n + Number(f.size), 0))}</span>}
                   <span className="text-xs text-muted-foreground">{dateFmt(v.createdAt, locale, "short")}</span>
                 </div>

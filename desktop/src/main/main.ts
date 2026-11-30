@@ -190,8 +190,8 @@ handle("app:online", none, async () => {
 });
 handle("catalog:product", z.object({ slug: z.string().max(120) }), async ({ slug }) => api().request("GET", `/api/v1/products/${encodeURIComponent(slug)}`, undefined, { auth: false }));
 
-handle("orders:create", z.object({ planId: z.string().max(40), free: z.boolean(), renewSubscriptionId: z.string().max(40).optional() }), async ({ planId, free, renewSubscriptionId }) => {
-  const r = await api().post<{ order: { id: string; status: string }; pay?: { browserUrl: string; solanaPayUrl: string; mobileReachable: boolean } }>("/api/v1/orders", { planId, provider: free ? "FREE" : "SOLANA", ...(renewSubscriptionId ? { renewSubscriptionId } : {}) });
+handle("orders:create", z.object({ planId: z.string().max(40), free: z.boolean(), renewSubscriptionId: z.string().max(40).optional(), discountCode: z.string().trim().max(40).optional() }), async ({ planId, free, renewSubscriptionId, discountCode }) => {
+  const r = await api().post<{ order: { id: string; status: string }; pay?: { browserUrl: string; solanaPayUrl: string; mobileReachable: boolean } }>("/api/v1/orders", { planId, provider: free ? "FREE" : "SOLANA", ...(renewSubscriptionId ? { renewSubscriptionId } : {}), ...(discountCode ? { discountCode } : {}) });
   const qr = r.pay ? await QRCode.toDataURL(r.pay.solanaPayUrl, { margin: 1, width: 360, color: { dark: "#0a0a0a", light: "#ffffff" } }) : null;
   return { ...r, qr };
 });
@@ -547,6 +547,40 @@ handle(
 handle("program:withdraw", z.object({ track }), async (p) => api().post("/api/v1/program/withdraw", p));
 handle("program:code", referralCode, async (p) => api().post("/api/v1/program/code", p));
 handle("program:redeem", referralCode, async (p) => api().post("/api/v1/program/redeem", p));
+const firstDetail = (v: unknown): string | null => {
+  if (typeof v === "string") return v;
+  if (v && typeof v === "object") for (const x of Object.values(v)) {
+    const s = firstDetail(x);
+    if (s) return s;
+  }
+  return null;
+};
+handle("codes:list", none, async () => api().get("/api/v1/studio/discounts"));
+handle(
+  "codes:save",
+  z.object({
+    id: z.string().max(40).optional(),
+    code: z.string().trim().max(30),
+    productId: z.string().max(40).nullable(),
+    percent: z.number().min(1).max(100).nullable(),
+    amountOff: z.string().max(20).nullable(),
+    currency: z.enum(["USDC", "SOL"]).nullable(),
+    maxRedemptions: z.number().int().min(1).max(1_000_000).nullable(),
+    startsAt: z.string().max(40).nullable(),
+    endsAt: z.string().max(40).nullable(),
+    autoApply: z.boolean(),
+    active: z.boolean(),
+  }),
+  async ({ id, ...body }) => {
+    try {
+      return await (id ? api().request("PATCH", `/api/v1/studio/discounts/${encodeURIComponent(id)}`, body) : api().post("/api/v1/studio/discounts", body));
+    } catch (e) {
+      const detail = e instanceof ApiError && e.code === "validation" ? firstDetail(e.details) : null;
+      if (detail) throw new ApiError(detail, 422);
+      throw e;
+    }
+  },
+);
 handle("devices:list", none, async () => api().get("/api/v1/devices"));
 handle("devices:revoke", z.object({ id: z.string().max(40) }), async ({ id }) => api().request("DELETE", `/api/v1/devices/${id}`));
 

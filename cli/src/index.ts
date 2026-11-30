@@ -386,7 +386,7 @@ async function versions(a: Args) {
       `${v.active ? "● " : "  "}${v.version}`,
       v.package ? packageLabel(v.package.status) : v.status,
       v.package?.decidedBy === "automatic" ? "automatique" : v.package?.decidedBy === "admin" ? "administrateur" : "—",
-      v.verification === "manual" ? "vert (équipe)" : v.verification === "auto" ? "orange (auto)" : "—",
+      v.verification === "manual" ? "bleu (équipe)" : v.verification === "auto" ? "orange (auto)" : "—",
       v.package ? `${v.package.checks.ok} ok${v.package.checks.warning ? ` · ${v.package.checks.warning} à surveiller` : ""}${v.package.checks.failed ? ` · ${v.package.checks.failed} échec(s)` : ""}` : "—",
       v.package?.installs ?? "—",
       v.createdAt.slice(0, 10),

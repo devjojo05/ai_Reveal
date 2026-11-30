@@ -27,6 +27,7 @@ export default async function AdminPage() {
     [work.commissions, L("commissions d'affiliation à verser", "affiliate commissions to pay"), "/admin/affiliate"],
     [work.reports, L("signalements", "reports"), "/admin/moderation"],
     [work.disputes, L("litiges", "disputes"), "/admin/moderation"],
+    [work.toVerify, L("IA publiées à vérifier par l'équipe (badge orange)", "published AIs to verify by the team (orange badge)"), "/admin/verify"],
     [work.stuck, L("produits bloqués sans version (envoi interrompu)", "products stuck without a version (upload stopped)"), "/admin/products"],
   ] as const;
   const open = tasks.filter(([n]) => n > 0);

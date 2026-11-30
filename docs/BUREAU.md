@@ -12,7 +12,7 @@ ai_Reveal s'utilise désormais depuis une application pour Windows. On y choisit
    L'app reçoit une clé révocable. Elle ne demande jamais la phrase de récupération et n'a jamais accès au wallet.
 3. **Choisir une IA** dans le Catalogue. Chaque IA porte un badge :
    - **orange**, « Vérifiée automatiquement » : la plateforme a chargé et testé le modèle pour de vrai, exécuté le code sans réseau, relu le contenu et la licence ;
-   - **vert**, « Vérifiée par l'équipe » : un administrateur l'a examinée en plus.
+   - **coche bleue**, « Vérifiée par l'équipe » : un administrateur l'a examinée en plus.
 
    La fiche indique la taille du téléchargement, le modèle, la mémoire nécessaire comparée à celle du PC, les variantes (avec celle **conseillée pour ce PC**), la fiche du modèle (licence, modèle de base, langues, usage prévu, limites) et les modes proposés.
 4. **Obtenir ou acheter.** Une offre gratuite est obtenue immédiatement. Une offre payante se règle en SOL ou en USDC :

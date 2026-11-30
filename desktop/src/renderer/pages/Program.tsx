@@ -19,7 +19,7 @@ interface Application {
   canReapplyAt: string | null;
 }
 
-interface Overview {
+export interface Overview {
   settings: {
     enabled: boolean;
     standardCommissionBps: number;
@@ -457,7 +457,7 @@ function AmbassadorPanel({ discount, referral: r, holdDays, wallet, onChange }: 
   );
 }
 
-function RedeemCard({ redeem, discount, onChange }: { redeem: Overview["redeem"]; discount: string; onChange(): Promise<void> }) {
+export function RedeemCard({ redeem, discount, onChange }: { redeem: Overview["redeem"]; discount: string; onChange(): Promise<void> }) {
   const toast = useToast();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);

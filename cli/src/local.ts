@@ -270,7 +270,7 @@ export async function syncLocalVersion(
   }
   pkg = await waitForChecks(api, pkg.id, report);
   reportChecks(pkg, report);
-  if (pkg.status === "APPROVED") report.ok(`version ${m.version} validée par la vérification automatique et signée : distribuée aux acheteurs (badge orange, vert après une vérification par l'équipe)`);
+  if (pkg.status === "APPROVED") report.ok(`version ${m.version} validée par la vérification automatique et signée : distribuée aux acheteurs (badge orange, bleu après une vérification par l'équipe)`);
   else if (pkg.status === "IN_REVIEW") report.warn(pkg.reviewNote ?? "en attente d'un administrateur");
   else if (pkg.status === "CHECK_FAILED") report.warn(`version refusée : corrigez les points ci-dessus, puis relancez aimarket deploy (même numéro de version possible)`);
   return pkg.status;
