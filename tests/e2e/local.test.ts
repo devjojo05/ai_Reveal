@@ -111,8 +111,10 @@ describe("IA locale de bout en bout", () => {
     expect(pkg.status).toBe("APPROVED");
     expect(pkg.reviewedById).toBeNull();
     expect(pkg.files[0]!.uploadedBytes).toBe(pkg.files[0]!.encryptedSize);
-    const { storagePath } = await import("../../src/server/packages/common");
-    const stored = await readFile(storagePath(pkg.files[0]!.storageKey!));
+    const { readBlob } = await import("../../src/server/packages/blob");
+    const parts: Buffer[] = [];
+    for await (const c of readBlob(pkg.files[0]!.storageKey!)) parts.push(c);
+    const stored = Buffer.concat(parts);
     expect(stored.subarray(0, 8).toString()).toBe("AIMENC01");
     expect(stored.includes(model.subarray(0, 64))).toBe(false);
   }, 120_000);

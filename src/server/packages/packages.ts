@@ -354,6 +354,7 @@ export async function appendUpload(userId: string, packageId: string, fileId: st
       result = await writePart(current.storageKey!, offset, body, declaredLength, (current.s3Upload as S3Upload | null) ?? null, last);
     } catch (e) {
       if (e instanceof Error && e.message === "too_large") throw new PackageError("upload_part_invalid", 400);
+      if (e instanceof Error && e.message === "too_small") throw new PackageError("upload_part_too_small", 400);
       throw e;
     }
     const written = result.written;

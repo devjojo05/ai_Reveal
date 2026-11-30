@@ -48,6 +48,7 @@ export async function writePart(storageKey: string, offset: bigint, body: Readab
   if (s3Enabled()) {
     const data = await readAll(body, declaredLength);
     if (data.length !== declaredLength) return { written: data.length, upload };
+    if (!last && data.length < 5 * 1024 * 1024) throw new Error("too_small");
     let up = upload;
     if (!up) {
       const r = await s3().send(new CreateMultipartUploadCommand({ Bucket: bucket(), Key: storageKey, ContentType: "application/octet-stream" }));
