@@ -1,1 +1,1 @@
-- Le menu « Mes codes » n'apparaît qu'une fois accepté dans le programme : la partie ambassadeur pour les ambassadeurs, les codes promo pour les créateurs fondateurs.
+- Nouveau logo : la boutique « AI », dans l'app, sur l'icône Windows et dans l'installateur.

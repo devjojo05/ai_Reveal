@@ -4,6 +4,7 @@ import type { AppInfo, UserInfo } from "../../shared/ipc";
 import { call, copy, ERRORS, errorText, on } from "../lib";
 import { Alert, Button, Input } from "../ui";
 import { lang, t } from "../i18n";
+import logo from "../logo.png";
 import { LangContext } from "../App";
 
 interface Ticket { userCode: string; verificationUriComplete: string; qr: string; expiresIn: number }
@@ -81,7 +82,7 @@ export function Login({ info, onDone }: { info: AppInfo; onDone: () => Promise<v
         <div className="flex flex-col justify-between gap-8 border-r border-foreground bg-foreground p-10 text-background">
           <div>
             <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center bg-background text-lg font-bold text-foreground">A</span>
+              <span className="flex size-11 items-center justify-center bg-white p-1"><img src={logo} alt="" className="size-full" /></span>
               <span className="text-xl font-semibold tracking-tight">ai_Reveal</span>
               <span className="ml-auto flex border border-background text-xs">
                 {(["fr", "en"] as const).map((l) => (

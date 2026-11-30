@@ -14,6 +14,7 @@ import { Settings } from "./pages/Settings";
 import { Guide } from "./pages/Guide";
 import { Program } from "./pages/Program";
 import { Codes } from "./pages/Codes";
+import logo from "./logo.png";
 import { Add } from "./pages/Add";
 import { Creator } from "./pages/Creator";
 import { UpdateBanner, useUpdate } from "./Update";
@@ -196,7 +197,7 @@ function Shell() {
   if (!info) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 text-sm text-muted-foreground">
-        <span className="flex size-12 animate-pulse items-center justify-center bg-foreground text-xl font-bold text-background">A</span>
+        <img src={logo} alt="" className="size-14 animate-pulse dark:invert" />
         {error ? (
           <>
             <span>{t("Démarrage impossible", "Cannot start")} : {error}</span>
@@ -228,7 +229,7 @@ function Shell() {
     <div className="flex h-full">
       <aside className="flex w-60 shrink-0 flex-col border-r border-foreground">
         <div className="flex h-16 items-center gap-2 border-b border-foreground px-5">
-          <span className="flex size-7 items-center justify-center bg-foreground text-sm font-bold text-background">A</span>
+          <img src={logo} alt="" className="size-8 dark:invert" />
           <span className="font-semibold tracking-tight">ai_Reveal</span>
         </div>
         <button onClick={() => setPalette(true)} className="mx-3 mt-3 flex h-9 items-center gap-2 border border-line-soft px-3 text-left text-xs text-muted-foreground hover:border-foreground">
