@@ -28,7 +28,8 @@
     "keys:rotate": "tsx scripts/rotate-encryption-key.ts",
     "postinstall": "prisma generate",
     "db:seed": "tsx scripts/seed.ts",
-    "worker": "tsx scripts/worker.ts"
+    "worker": "tsx scripts/worker.ts",
+    "storage:s3": "tsx scripts/storage-to-s3.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

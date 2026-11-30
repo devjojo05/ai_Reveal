@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, open, rm } from "node:fs/promises";
+import { mkdir, open, rm, stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import {
   AbortMultipartUploadCommand,
@@ -7,6 +7,7 @@ import {
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   S3Client,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
@@ -80,8 +81,13 @@ export async function writePart(storageKey: string, offset: bigint, body: Readab
   return { written, upload: null };
 }
 
+async function onlyOnDisk(storageKey: string) {
+  if (!(await stat(storagePath(storageKey)).catch(() => null))) return false;
+  return s3().send(new HeadObjectCommand({ Bucket: bucket(), Key: storageKey })).then(() => false, () => true);
+}
+
 export async function* readBlob(storageKey: string): AsyncGenerator<Buffer> {
-  if (s3Enabled()) {
+  if (s3Enabled() && !(await onlyOnDisk(storageKey))) {
     const r = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: storageKey }));
     for await (const chunk of r.Body as Readable) yield chunk as Buffer;
     return;
@@ -90,7 +96,7 @@ export async function* readBlob(storageKey: string): AsyncGenerator<Buffer> {
 }
 
 export async function downloadUrl(storageKey: string): Promise<string | null> {
-  if (!s3Enabled()) return null;
+  if (!s3Enabled() || (await onlyOnDisk(storageKey))) return null;
   return getSignedUrl(s3(), new GetObjectCommand({ Bucket: bucket(), Key: storageKey }), { expiresIn: 600 });
 }
 
