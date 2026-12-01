@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/primitives";
 
 export function ProductLogo({ name, url, size = 44 }: { name: string; url?: string | null; size?: number }) {
   if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
     return <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-md border object-cover" style={{ width: size, height: size }} />;
   }
   return (

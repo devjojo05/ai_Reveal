@@ -23,7 +23,7 @@ export function env(): Env {
   const parsed = schema.safeParse(process.env);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
-    throw new Error(`Configuration invalide (.env) :\n${issues}\nVoir .env.example.`);
+    throw new Error(`Configuration invalide (.env) :\n${issues}\nVoir la section « Variables d'environnement » du README.`);
   }
   cached = parsed.data;
   return cached;

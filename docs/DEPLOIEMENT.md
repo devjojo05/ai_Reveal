@@ -1,7 +1,7 @@
 # Mise en production
 
 1. **Base** : créez une base PostgreSQL managée, avec sauvegardes automatiques activées. Renseignez `DATABASE_URL`.
-2. **Variables** : renseignez toutes celles de `.env.example` dans l'hébergeur, avec `APP_URL=https://votre-domaine`.
+2. **Variables** : renseignez dans l'hébergeur celles de la section « Variables d'environnement » du [README](../README.md#variables-denvironnement), avec `APP_URL=https://votre-domaine`.
    - Générez une `ENCRYPTION_KEY` dédiée à la production et conservez-la dans un coffre-fort : la perdre rend illisibles les clés API des créateurs.
    - Ne mettez pas `ALLOW_PRIVATE_URLS=true` en production.
 3. **SMTP** : facultatif. La connexion se fait par wallet ; sans SMTP, seuls les e-mails de reçus et de rappels ne partent pas.

@@ -1,10 +1,7 @@
--- CreateEnum
 CREATE TYPE "ProgramTrack" AS ENUM ('CREATOR', 'AMBASSADOR');
 
--- CreateEnum
 CREATE TYPE "ProgramStatus" AS ENUM ('PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN');
 
--- CreateTable
 CREATE TABLE "ProgramApplication" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -24,12 +21,8 @@ CREATE TABLE "ProgramApplication" (
     CONSTRAINT "ProgramApplication_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
 CREATE INDEX "ProgramApplication_track_status_createdAt_idx" ON "ProgramApplication"("track", "status", "createdAt");
 
--- CreateIndex
 CREATE UNIQUE INDEX "ProgramApplication_userId_track_key" ON "ProgramApplication"("userId", "track");
 
--- AddForeignKey
 ALTER TABLE "ProgramApplication" ADD CONSTRAINT "ProgramApplication_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-

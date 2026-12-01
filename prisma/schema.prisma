@@ -1024,10 +1024,6 @@ model Upload {
   @@index([userId, sha256])
 }
 
-/**
- * ─── IA locales : paquets chiffrés, appareils, licences ───────────────
- */
-
 enum ProductDelivery {
   REMOTE
   LOCAL

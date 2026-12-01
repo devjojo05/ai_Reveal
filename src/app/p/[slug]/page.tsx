@@ -106,7 +106,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 m.kind === "VIDEO" ? (
                   <video key={m.id} src={m.url} controls preload="metadata" className="h-56 shrink-0 snap-start rounded-lg border bg-black" aria-label={m.alt ?? ""} />
                 ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img key={m.id} src={m.url} alt={m.alt ?? ""} className="h-56 shrink-0 snap-start rounded-lg border object-cover" loading="lazy" />
                 ),
               )}

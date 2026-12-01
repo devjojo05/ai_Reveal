@@ -1,22 +1,15 @@
--- CreateEnum
 CREATE TYPE "ProductDelivery" AS ENUM ('REMOTE', 'LOCAL');
 
--- CreateEnum
 CREATE TYPE "PackageRuntime" AS ENUM ('LLAMA_CPP', 'WEB');
 
--- CreateEnum
 CREATE TYPE "PackageStatus" AS ENUM ('UPLOADING', 'CHECKING', 'CHECK_FAILED', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'REVOKED');
 
--- CreateEnum
 CREATE TYPE "FileHosting" AS ENUM ('PLATFORM', 'EXTERNAL');
 
--- CreateEnum
 CREATE TYPE "PackageFileRole" AS ENUM ('MODEL', 'CODE', 'ASSET');
 
--- AlterTable
 ALTER TABLE "Product" ADD COLUMN     "delivery" "ProductDelivery" NOT NULL DEFAULT 'REMOTE';
 
--- CreateTable
 CREATE TABLE "ModelPackage" (
     "id" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -39,7 +32,6 @@ CREATE TABLE "ModelPackage" (
     CONSTRAINT "ModelPackage_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "PackageFile" (
     "id" TEXT NOT NULL,
     "packageId" TEXT NOT NULL,
@@ -59,7 +51,6 @@ CREATE TABLE "PackageFile" (
     CONSTRAINT "PackageFile_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Device" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -72,7 +63,6 @@ CREATE TABLE "Device" (
     CONSTRAINT "Device_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "KeyGrant" (
     "id" TEXT NOT NULL,
     "packageId" TEXT NOT NULL,
@@ -84,57 +74,38 @@ CREATE TABLE "KeyGrant" (
     CONSTRAINT "KeyGrant_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
 CREATE UNIQUE INDEX "ModelPackage_versionId_key" ON "ModelPackage"("versionId");
 
--- CreateIndex
 CREATE INDEX "ModelPackage_status_idx" ON "ModelPackage"("status");
 
--- CreateIndex
 CREATE INDEX "ModelPackage_productId_idx" ON "ModelPackage"("productId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "PackageFile_storageKey_key" ON "PackageFile"("storageKey");
 
--- CreateIndex
 CREATE UNIQUE INDEX "PackageFile_packageId_path_key" ON "PackageFile"("packageId", "path");
 
--- CreateIndex
 CREATE INDEX "Device_userId_idx" ON "Device"("userId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Device_userId_publicKey_key" ON "Device"("userId", "publicKey");
 
--- CreateIndex
 CREATE INDEX "KeyGrant_deviceId_idx" ON "KeyGrant"("deviceId");
 
--- CreateIndex
 CREATE INDEX "KeyGrant_packageId_idx" ON "KeyGrant"("packageId");
 
--- CreateIndex
 CREATE INDEX "KeyGrant_entitlementId_idx" ON "KeyGrant"("entitlementId");
 
--- AddForeignKey
 ALTER TABLE "ModelPackage" ADD CONSTRAINT "ModelPackage_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ModelPackage" ADD CONSTRAINT "ModelPackage_versionId_fkey" FOREIGN KEY ("versionId") REFERENCES "ProductVersion"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "PackageFile" ADD CONSTRAINT "PackageFile_packageId_fkey" FOREIGN KEY ("packageId") REFERENCES "ModelPackage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Device" ADD CONSTRAINT "Device_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "KeyGrant" ADD CONSTRAINT "KeyGrant_packageId_fkey" FOREIGN KEY ("packageId") REFERENCES "ModelPackage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "KeyGrant" ADD CONSTRAINT "KeyGrant_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "Device"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "KeyGrant" ADD CONSTRAINT "KeyGrant_entitlementId_fkey" FOREIGN KEY ("entitlementId") REFERENCES "Entitlement"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-
--- Cohérence des tailles (jamais négatives ; l envoi ne dépasse jamais la taille déclarée).
 ALTER TABLE "PackageFile" ADD CONSTRAINT "PackageFile_sizes_check" CHECK ("size" >= 0 AND "encryptedSize" >= 0 AND "uploadedBytes" >= 0 AND "uploadedBytes" <= "encryptedSize" AND "chunkSize" > 0);

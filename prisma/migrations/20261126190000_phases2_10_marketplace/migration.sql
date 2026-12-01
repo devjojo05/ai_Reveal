@@ -1,85 +1,53 @@
--- CreateEnum
 CREATE TYPE "ProductType" AS ENUM ('AGENT', 'CHATBOT', 'LLM', 'IMAGE', 'VIDEO', 'AUDIO', 'VOICE', 'CODE', 'PRODUCTIVITY', 'AUTOMATION', 'API', 'CUSTOM_MODEL', 'ASSISTANT', 'WORKFLOW');
 
--- CreateEnum
 CREATE TYPE "ProductStatus" AS ENUM ('DRAFT', 'PENDING_REVIEW', 'PUBLISHED', 'REJECTED', 'UNPUBLISHED', 'SUSPENDED');
 
--- CreateEnum
 CREATE TYPE "MediaKind" AS ENUM ('IMAGE', 'VIDEO');
 
--- CreateEnum
 CREATE TYPE "VersionStatus" AS ENUM ('DRAFT', 'ACTIVE', 'ARCHIVED');
 
--- CreateEnum
 CREATE TYPE "ConnectorKind" AS ENUM ('OPENAI_COMPATIBLE', 'ANTHROPIC', 'HTTP_WEBHOOK', 'PLATFORM_PROVIDER');
 
--- CreateEnum
 CREATE TYPE "PlanKind" AS ENUM ('SUBSCRIPTION', 'ONE_TIME', 'USAGE', 'FREE');
 
--- CreateEnum
 CREATE TYPE "BillingInterval" AS ENUM ('MONTH', 'YEAR');
 
--- CreateEnum
 CREATE TYPE "OrderStatus" AS ENUM ('PENDING', 'PAID', 'FAILED', 'CANCELED', 'EXPIRED', 'REFUNDED');
 
--- CreateEnum
 CREATE TYPE "PaymentProvider" AS ENUM ('FREE', 'STRIPE', 'SOLANA');
 
--- CreateEnum
 CREATE TYPE "SubscriptionStatus" AS ENUM ('TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED', 'EXPIRED');
 
--- CreateEnum
 CREATE TYPE "EntitlementSource" AS ENUM ('FREE', 'PURCHASE', 'SUBSCRIPTION', 'ADMIN');
 
--- CreateEnum
 CREATE TYPE "LedgerAccountType" AS ENUM ('ASSET', 'LIABILITY', 'REVENUE', 'EXPENSE');
 
--- CreateEnum
 CREATE TYPE "LedgerTxKind" AS ENUM ('SALE', 'REFUND', 'PAYOUT', 'INFRA_COST', 'AFFILIATE_RELEASE', 'AFFILIATE_PAYOUT', 'ADJUSTMENT');
 
--- CreateEnum
 CREATE TYPE "EntryDirection" AS ENUM ('DEBIT', 'CREDIT');
 
--- CreateEnum
 CREATE TYPE "PayoutStatus" AS ENUM ('REQUESTED', 'APPROVED', 'PAID', 'REJECTED');
 
--- CreateEnum
 CREATE TYPE "UsageStatus" AS ENUM ('OK', 'ERROR', 'RATE_LIMITED', 'QUOTA_EXCEEDED', 'DENIED');
 
--- CreateEnum
 CREATE TYPE "DeliveryStatus" AS ENUM ('PENDING', 'DELIVERED', 'FAILED');
 
--- CreateEnum
 CREATE TYPE "CommissionStatus" AS ENUM ('PENDING', 'AVAILABLE', 'PAID', 'REVERSED');
 
--- CreateEnum
 CREATE TYPE "ReportStatus" AS ENUM ('OPEN', 'RESOLVED', 'DISMISSED');
 
--- CreateEnum
 CREATE TYPE "DisputeStatus" AS ENUM ('OPEN', 'REFUNDED', 'REJECTED');
-
--- AlterEnum
--- This migration adds more than one value to an enum.
--- With PostgreSQL versions 11 and earlier, this is not possible
--- in a single migration. This can be worked around by creating
--- multiple migrations, each migration adding only one value to
--- the enum.
-
 
 ALTER TYPE "AuthTokenPurpose" ADD VALUE 'WALLET_NONCE';
 ALTER TYPE "AuthTokenPurpose" ADD VALUE 'OAUTH_STATE';
 
--- AlterEnum
 ALTER TYPE "UserStatus" ADD VALUE 'DELETED';
 
--- AlterTable
 ALTER TABLE "AuthToken" ADD COLUMN     "payload" JSONB,
 ALTER COLUMN "userId" DROP NOT NULL;
 
--- AlterTable
 ALTER TABLE "Session" ADD COLUMN     "mfaPending" BOOLEAN NOT NULL DEFAULT false;
 
--- AlterTable
 ALTER TABLE "User" ADD COLUMN     "deletedAt" TIMESTAMP(3),
 ADD COLUMN     "preferredCurrency" TEXT NOT NULL DEFAULT 'EUR',
 ADD COLUMN     "recoveryCodeHashes" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -87,7 +55,6 @@ ADD COLUMN     "stripeCustomerId" TEXT,
 ADD COLUMN     "totpEnabledAt" TIMESTAMP(3),
 ADD COLUMN     "totpSecretEncrypted" TEXT;
 
--- CreateTable
 CREATE TABLE "OAuthAccount" (
     "id" TEXT NOT NULL,
     "provider" TEXT NOT NULL,
@@ -99,7 +66,6 @@ CREATE TABLE "OAuthAccount" (
     CONSTRAINT "OAuthAccount_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Category" (
     "id" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
@@ -111,7 +77,6 @@ CREATE TABLE "Category" (
     CONSTRAINT "Category_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Product" (
     "id" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
@@ -145,7 +110,6 @@ CREATE TABLE "Product" (
     CONSTRAINT "Product_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "ProductMedia" (
     "id" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -157,7 +121,6 @@ CREATE TABLE "ProductMedia" (
     CONSTRAINT "ProductMedia_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "ProductVersion" (
     "id" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -171,7 +134,6 @@ CREATE TABLE "ProductVersion" (
     CONSTRAINT "ProductVersion_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Review" (
     "id" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -187,7 +149,6 @@ CREATE TABLE "Review" (
     CONSTRAINT "Review_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Favorite" (
     "userId" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -196,7 +157,6 @@ CREATE TABLE "Favorite" (
     CONSTRAINT "Favorite_pkey" PRIMARY KEY ("userId","productId")
 );
 
--- CreateTable
 CREATE TABLE "ViewHistory" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -206,7 +166,6 @@ CREATE TABLE "ViewHistory" (
     CONSTRAINT "ViewHistory_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "CreatorProfile" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -232,7 +191,6 @@ CREATE TABLE "CreatorProfile" (
     CONSTRAINT "CreatorProfile_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Connector" (
     "id" TEXT NOT NULL,
     "creatorId" TEXT NOT NULL,
@@ -253,7 +211,6 @@ CREATE TABLE "Connector" (
     CONSTRAINT "Connector_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Provider" (
     "id" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
@@ -270,7 +227,6 @@ CREATE TABLE "Provider" (
     CONSTRAINT "Provider_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "DiscountCode" (
     "id" TEXT NOT NULL,
     "creatorId" TEXT NOT NULL,
@@ -290,7 +246,6 @@ CREATE TABLE "DiscountCode" (
     CONSTRAINT "DiscountCode_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Plan" (
     "id" TEXT NOT NULL,
     "productId" TEXT NOT NULL,
@@ -316,7 +271,6 @@ CREATE TABLE "Plan" (
     CONSTRAINT "Plan_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Order" (
     "id" TEXT NOT NULL,
     "buyerId" TEXT NOT NULL,
@@ -351,7 +305,6 @@ CREATE TABLE "Order" (
     CONSTRAINT "Order_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Invoice" (
     "id" TEXT NOT NULL,
     "number" TEXT NOT NULL,
@@ -366,7 +319,6 @@ CREATE TABLE "Invoice" (
     CONSTRAINT "Invoice_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "InvoiceCounter" (
     "year" INTEGER NOT NULL,
     "value" INTEGER NOT NULL DEFAULT 0,
@@ -374,7 +326,6 @@ CREATE TABLE "InvoiceCounter" (
     CONSTRAINT "InvoiceCounter_pkey" PRIMARY KEY ("year")
 );
 
--- CreateTable
 CREATE TABLE "Subscription" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -393,7 +344,6 @@ CREATE TABLE "Subscription" (
     CONSTRAINT "Subscription_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Entitlement" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -416,7 +366,6 @@ CREATE TABLE "Entitlement" (
     CONSTRAINT "Entitlement_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "LedgerAccount" (
     "id" TEXT NOT NULL,
     "code" TEXT NOT NULL,
@@ -430,7 +379,6 @@ CREATE TABLE "LedgerAccount" (
     CONSTRAINT "LedgerAccount_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "LedgerTransaction" (
     "id" TEXT NOT NULL,
     "idempotencyKey" TEXT NOT NULL,
@@ -443,7 +391,6 @@ CREATE TABLE "LedgerTransaction" (
     CONSTRAINT "LedgerTransaction_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "LedgerEntry" (
     "id" TEXT NOT NULL,
     "transactionId" TEXT NOT NULL,
@@ -456,7 +403,6 @@ CREATE TABLE "LedgerEntry" (
     CONSTRAINT "LedgerEntry_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "PayoutRequest" (
     "id" TEXT NOT NULL,
     "creatorId" TEXT NOT NULL,
@@ -474,7 +420,6 @@ CREATE TABLE "PayoutRequest" (
     CONSTRAINT "PayoutRequest_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "WebhookEvent" (
     "id" TEXT NOT NULL,
     "provider" TEXT NOT NULL,
@@ -484,7 +429,6 @@ CREATE TABLE "WebhookEvent" (
     CONSTRAINT "WebhookEvent_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "UsageEvent" (
     "id" TEXT NOT NULL,
     "userId" TEXT,
@@ -507,7 +451,6 @@ CREATE TABLE "UsageEvent" (
     CONSTRAINT "UsageEvent_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "ApiKey" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -522,7 +465,6 @@ CREATE TABLE "ApiKey" (
     CONSTRAINT "ApiKey_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "WebhookEndpoint" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -535,7 +477,6 @@ CREATE TABLE "WebhookEndpoint" (
     CONSTRAINT "WebhookEndpoint_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "WebhookDelivery" (
     "id" TEXT NOT NULL,
     "endpointId" TEXT NOT NULL,
@@ -551,7 +492,6 @@ CREATE TABLE "WebhookDelivery" (
     CONSTRAINT "WebhookDelivery_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "WalletLink" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -562,7 +502,6 @@ CREATE TABLE "WalletLink" (
     CONSTRAINT "WalletLink_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "ReferralCode" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -573,7 +512,6 @@ CREATE TABLE "ReferralCode" (
     CONSTRAINT "ReferralCode_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Referral" (
     "id" TEXT NOT NULL,
     "referrerId" TEXT NOT NULL,
@@ -583,7 +521,6 @@ CREATE TABLE "Referral" (
     CONSTRAINT "Referral_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "AffiliateCommission" (
     "id" TEXT NOT NULL,
     "referrerId" TEXT NOT NULL,
@@ -598,7 +535,6 @@ CREATE TABLE "AffiliateCommission" (
     CONSTRAINT "AffiliateCommission_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Report" (
     "id" TEXT NOT NULL,
     "reporterId" TEXT NOT NULL,
@@ -615,7 +551,6 @@ CREATE TABLE "Report" (
     CONSTRAINT "Report_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Dispute" (
     "id" TEXT NOT NULL,
     "orderId" TEXT NOT NULL,
@@ -630,330 +565,221 @@ CREATE TABLE "Dispute" (
     CONSTRAINT "Dispute_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
 CREATE INDEX "OAuthAccount_userId_idx" ON "OAuthAccount"("userId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "OAuthAccount_provider_providerAccountId_key" ON "OAuthAccount"("provider", "providerAccountId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Category_slug_key" ON "Category"("slug");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Product_slug_key" ON "Product"("slug");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Product_activeVersionId_key" ON "Product"("activeVersionId");
 
--- CreateIndex
 CREATE INDEX "Product_status_publishedAt_idx" ON "Product"("status", "publishedAt");
 
--- CreateIndex
 CREATE INDEX "Product_creatorId_idx" ON "Product"("creatorId");
 
--- CreateIndex
 CREATE INDEX "Product_categoryId_idx" ON "Product"("categoryId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "ProductVersion_productId_version_key" ON "ProductVersion"("productId", "version");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Review_productId_userId_key" ON "Review"("productId", "userId");
 
--- CreateIndex
 CREATE INDEX "ViewHistory_userId_viewedAt_idx" ON "ViewHistory"("userId", "viewedAt");
 
--- CreateIndex
 CREATE UNIQUE INDEX "ViewHistory_userId_productId_key" ON "ViewHistory"("userId", "productId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "CreatorProfile_userId_key" ON "CreatorProfile"("userId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "CreatorProfile_handle_key" ON "CreatorProfile"("handle");
 
--- CreateIndex
 CREATE UNIQUE INDEX "CreatorProfile_customDomain_key" ON "CreatorProfile"("customDomain");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Provider_slug_key" ON "Provider"("slug");
 
--- CreateIndex
 CREATE UNIQUE INDEX "DiscountCode_creatorId_code_key" ON "DiscountCode"("creatorId", "code");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Order_providerRef_key" ON "Order"("providerRef");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Order_solanaReference_key" ON "Order"("solanaReference");
 
--- CreateIndex
 CREATE INDEX "Order_buyerId_createdAt_idx" ON "Order"("buyerId", "createdAt");
 
--- CreateIndex
 CREATE INDEX "Order_creatorId_status_paidAt_idx" ON "Order"("creatorId", "status", "paidAt");
 
--- CreateIndex
 CREATE INDEX "Order_status_expiresAt_idx" ON "Order"("status", "expiresAt");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Invoice_number_key" ON "Invoice"("number");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Invoice_orderId_key" ON "Invoice"("orderId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Subscription_providerRef_key" ON "Subscription"("providerRef");
 
--- CreateIndex
 CREATE INDEX "Subscription_status_currentPeriodEnd_idx" ON "Subscription"("status", "currentPeriodEnd");
 
--- CreateIndex
 CREATE INDEX "Subscription_userId_idx" ON "Subscription"("userId");
 
--- CreateIndex
 CREATE INDEX "Entitlement_userId_productId_idx" ON "Entitlement"("userId", "productId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "LedgerAccount_code_key" ON "LedgerAccount"("code");
 
--- CreateIndex
 CREATE INDEX "LedgerAccount_ownerType_ownerId_idx" ON "LedgerAccount"("ownerType", "ownerId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "LedgerTransaction_idempotencyKey_key" ON "LedgerTransaction"("idempotencyKey");
 
--- CreateIndex
 CREATE INDEX "LedgerTransaction_orderId_idx" ON "LedgerTransaction"("orderId");
 
--- CreateIndex
 CREATE INDEX "LedgerTransaction_kind_createdAt_idx" ON "LedgerTransaction"("kind", "createdAt");
 
--- CreateIndex
 CREATE INDEX "LedgerEntry_accountId_createdAt_idx" ON "LedgerEntry"("accountId", "createdAt");
 
--- CreateIndex
 CREATE INDEX "PayoutRequest_status_createdAt_idx" ON "PayoutRequest"("status", "createdAt");
 
--- CreateIndex
 CREATE INDEX "UsageEvent_productId_createdAt_idx" ON "UsageEvent"("productId", "createdAt");
 
--- CreateIndex
 CREATE INDEX "UsageEvent_userId_createdAt_idx" ON "UsageEvent"("userId", "createdAt");
 
--- CreateIndex
 CREATE INDEX "UsageEvent_apiKeyId_createdAt_idx" ON "UsageEvent"("apiKeyId", "createdAt");
 
--- CreateIndex
 CREATE UNIQUE INDEX "ApiKey_keyHash_key" ON "ApiKey"("keyHash");
 
--- CreateIndex
 CREATE INDEX "ApiKey_userId_idx" ON "ApiKey"("userId");
 
--- CreateIndex
 CREATE INDEX "WebhookDelivery_status_nextAttemptAt_idx" ON "WebhookDelivery"("status", "nextAttemptAt");
 
--- CreateIndex
 CREATE UNIQUE INDEX "WalletLink_address_key" ON "WalletLink"("address");
 
--- CreateIndex
 CREATE UNIQUE INDEX "ReferralCode_userId_key" ON "ReferralCode"("userId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "ReferralCode_code_key" ON "ReferralCode"("code");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Referral_referredUserId_key" ON "Referral"("referredUserId");
 
--- CreateIndex
 CREATE INDEX "AffiliateCommission_referrerId_status_idx" ON "AffiliateCommission"("referrerId", "status");
 
--- CreateIndex
 CREATE UNIQUE INDEX "AffiliateCommission_orderId_program_key" ON "AffiliateCommission"("orderId", "program");
 
--- CreateIndex
 CREATE INDEX "Report_status_createdAt_idx" ON "Report"("status", "createdAt");
 
--- CreateIndex
 CREATE INDEX "Dispute_status_createdAt_idx" ON "Dispute"("status", "createdAt");
 
--- CreateIndex
 CREATE INDEX "AuditLog_targetType_targetId_idx" ON "AuditLog"("targetType", "targetId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "User_stripeCustomerId_key" ON "User"("stripeCustomerId");
 
--- AddForeignKey
 ALTER TABLE "OAuthAccount" ADD CONSTRAINT "OAuthAccount_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Product" ADD CONSTRAINT "Product_creatorId_fkey" FOREIGN KEY ("creatorId") REFERENCES "CreatorProfile"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Product" ADD CONSTRAINT "Product_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Product" ADD CONSTRAINT "Product_activeVersionId_fkey" FOREIGN KEY ("activeVersionId") REFERENCES "ProductVersion"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ProductMedia" ADD CONSTRAINT "ProductMedia_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ProductVersion" ADD CONSTRAINT "ProductVersion_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ProductVersion" ADD CONSTRAINT "ProductVersion_connectorId_fkey" FOREIGN KEY ("connectorId") REFERENCES "Connector"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Review" ADD CONSTRAINT "Review_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Review" ADD CONSTRAINT "Review_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Favorite" ADD CONSTRAINT "Favorite_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Favorite" ADD CONSTRAINT "Favorite_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ViewHistory" ADD CONSTRAINT "ViewHistory_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ViewHistory" ADD CONSTRAINT "ViewHistory_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "CreatorProfile" ADD CONSTRAINT "CreatorProfile_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Connector" ADD CONSTRAINT "Connector_creatorId_fkey" FOREIGN KEY ("creatorId") REFERENCES "CreatorProfile"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Connector" ADD CONSTRAINT "Connector_providerId_fkey" FOREIGN KEY ("providerId") REFERENCES "Provider"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "DiscountCode" ADD CONSTRAINT "DiscountCode_creatorId_fkey" FOREIGN KEY ("creatorId") REFERENCES "CreatorProfile"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "DiscountCode" ADD CONSTRAINT "DiscountCode_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Plan" ADD CONSTRAINT "Plan_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Order" ADD CONSTRAINT "Order_buyerId_fkey" FOREIGN KEY ("buyerId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Order" ADD CONSTRAINT "Order_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Order" ADD CONSTRAINT "Order_planId_fkey" FOREIGN KEY ("planId") REFERENCES "Plan"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Order" ADD CONSTRAINT "Order_creatorId_fkey" FOREIGN KEY ("creatorId") REFERENCES "CreatorProfile"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Order" ADD CONSTRAINT "Order_subscriptionId_fkey" FOREIGN KEY ("subscriptionId") REFERENCES "Subscription"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Order" ADD CONSTRAINT "Order_discountCodeId_fkey" FOREIGN KEY ("discountCodeId") REFERENCES "DiscountCode"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_planId_fkey" FOREIGN KEY ("planId") REFERENCES "Plan"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Entitlement" ADD CONSTRAINT "Entitlement_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Entitlement" ADD CONSTRAINT "Entitlement_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Entitlement" ADD CONSTRAINT "Entitlement_planId_fkey" FOREIGN KEY ("planId") REFERENCES "Plan"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Entitlement" ADD CONSTRAINT "Entitlement_subscriptionId_fkey" FOREIGN KEY ("subscriptionId") REFERENCES "Subscription"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Entitlement" ADD CONSTRAINT "Entitlement_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_transactionId_fkey" FOREIGN KEY ("transactionId") REFERENCES "LedgerTransaction"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_accountId_fkey" FOREIGN KEY ("accountId") REFERENCES "LedgerAccount"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "PayoutRequest" ADD CONSTRAINT "PayoutRequest_creatorId_fkey" FOREIGN KEY ("creatorId") REFERENCES "CreatorProfile"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "UsageEvent" ADD CONSTRAINT "UsageEvent_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "UsageEvent" ADD CONSTRAINT "UsageEvent_apiKeyId_fkey" FOREIGN KEY ("apiKeyId") REFERENCES "ApiKey"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "UsageEvent" ADD CONSTRAINT "UsageEvent_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "UsageEvent" ADD CONSTRAINT "UsageEvent_versionId_fkey" FOREIGN KEY ("versionId") REFERENCES "ProductVersion"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "UsageEvent" ADD CONSTRAINT "UsageEvent_entitlementId_fkey" FOREIGN KEY ("entitlementId") REFERENCES "Entitlement"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ApiKey" ADD CONSTRAINT "ApiKey_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "WebhookEndpoint" ADD CONSTRAINT "WebhookEndpoint_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "WebhookDelivery" ADD CONSTRAINT "WebhookDelivery_endpointId_fkey" FOREIGN KEY ("endpointId") REFERENCES "WebhookEndpoint"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "WalletLink" ADD CONSTRAINT "WalletLink_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ReferralCode" ADD CONSTRAINT "ReferralCode_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Referral" ADD CONSTRAINT "Referral_referrerId_fkey" FOREIGN KEY ("referrerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Referral" ADD CONSTRAINT "Referral_referredUserId_fkey" FOREIGN KEY ("referredUserId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "AffiliateCommission" ADD CONSTRAINT "AffiliateCommission_referrerId_fkey" FOREIGN KEY ("referrerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "AffiliateCommission" ADD CONSTRAINT "AffiliateCommission_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Report" ADD CONSTRAINT "Report_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Dispute" ADD CONSTRAINT "Dispute_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Dispute" ADD CONSTRAINT "Dispute_openedById_fkey" FOREIGN KEY ("openedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
-
--- Recherche plein texte multilingue (dictionnaire « simple »).
 CREATE INDEX "Product_search_idx" ON "Product"
   USING GIN (to_tsvector('simple', coalesce("name", '') || ' ' || coalesce("tagline", '') || ' ' || coalesce("description", '')));
 
--- Garde-fous au niveau de la base (en plus des validations applicatives).
 ALTER TABLE "Review" ADD CONSTRAINT "Review_rating_range" CHECK ("rating" BETWEEN 1 AND 5);
 ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_amount_positive" CHECK ("amount" > 0);
 ALTER TABLE "Plan" ADD CONSTRAINT "Plan_price_non_negative" CHECK ("priceAmount" >= 0);

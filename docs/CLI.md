@@ -19,11 +19,18 @@ Dans le dossier qui contient le fichier `.gguf` (PowerShell sous Windows ; Node.
 
 ```powershell
 Invoke-WebRequest https://VOTRE-SERVEUR/cli/aimarket.mjs -OutFile aimarket.mjs
-node aimarket.mjs login                                   # signature avec votre wallet dans le navigateur
-node aimarket.mjs init --local mon-modele-Q4_K_M.gguf      # nom, licence, contexte lus dans le fichier
-node aimarket.mjs validate                                # tout est vérifié sur votre PC, rien n'est envoyé
-node aimarket.mjs publish                                 # chiffre, envoie, vérifie, publie
+node aimarket.mjs login
+node aimarket.mjs init --local mon-modele-Q4_K_M.gguf
+node aimarket.mjs validate
+node aimarket.mjs publish
 ```
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `login` | Signature avec votre wallet dans le navigateur |
+| `init --local mon-modele-Q4_K_M.gguf` | Lit le nom, la licence et le contexte dans le fichier |
+| `validate` | Vérifie tout sur votre PC ; rien n'est envoyé |
+| `publish` | Chiffre, envoie, vérifie, publie |
 
 - `init --local fichier.gguf` lit l'en-tête du modèle et pré-remplit `aimarket.json` : nom, licence (`general.license`), modèle de base, contexte (au plus 8 192). Sans fichier indiqué, le seul `.gguf` du dossier est utilisé. `--price 4.90` ajoute une offre payante en USDC (ignorée, avec un avertissement, si la licence lue est non commerciale).
 - `validate` contrôle aussi, avant tout envoi : que chaque fichier est un vrai GGUF, que le contexte demandé ne dépasse pas celui du modèle, qu'une licence non commerciale n'est pas vendue, et qu'il y a assez de place sur le disque pour le chiffrement.
@@ -36,12 +43,21 @@ node aimarket.mjs publish                                 # chiffre, envoie, vé
 
 Téléchargez la CLI depuis le serveur (lien aussi présent dans l'espace développeur, `/developers`) :
 
-```bash
-# macOS / Linux
-curl -fsSLo aimarket.mjs https://VOTRE-SERVEUR/cli/aimarket.mjs
-chmod +x aimarket.mjs && sudo mv aimarket.mjs /usr/local/bin/aimarket   # facultatif
+Sous macOS ou Linux :
 
-# Windows (PowerShell)
+```bash
+curl -fsSLo aimarket.mjs https://VOTRE-SERVEUR/cli/aimarket.mjs
+```
+
+Étape facultative, pour taper simplement `aimarket` :
+
+```bash
+chmod +x aimarket.mjs && sudo mv aimarket.mjs /usr/local/bin/aimarket
+```
+
+Sous Windows (PowerShell) :
+
+```powershell
 Invoke-WebRequest https://VOTRE-SERVEUR/cli/aimarket.mjs -OutFile aimarket.mjs
 ```
 
@@ -276,21 +292,21 @@ Une version **déjà distribuée** ne change plus : un autre fichier ou une autr
 
 **Versions** :
 
-```bash
-aimarket versions               # état, décision (automatique ou administrateur), badge, installations
-aimarket versions rm 1.2.0      # supprime une version jamais distribuée (refusée, envoi abandonné)
-aimarket rollback 1.1.0         # redistribue une version précédente déjà validée
-```
+| Commande | Ce qu'elle fait |
+|---|---|
+| `aimarket versions` | État, décision (automatique ou administrateur), badge, installations |
+| `aimarket versions rm 1.2.0` | Supprime une version jamais distribuée (refusée, envoi abandonné) |
+| `aimarket rollback 1.1.0` | Redistribue une version précédente déjà validée |
 
 **Protection** : les fichiers restent chiffrés sur le disque des acheteurs. Chaque appareil reçoit la clé chiffrée pour lui seul, avec une licence valable 30 jours hors ligne. Pendant l'exécution, le modèle est déchiffré dans le dossier privé de l'app : la protection est dissuasive, pas inviolable.
 
 ## 5. Vérifier, déployer, publier
 
-```bash
-aimarket validate          # vérifie tout localement ; rien n'est envoyé
-aimarket deploy            # synchronise (brouillon)
-aimarket deploy --submit   # synchronise, puis publie après la vérification automatique
-```
+| Commande | Ce qu'elle fait |
+|---|---|
+| `aimarket validate` | Vérifie tout localement ; rien n'est envoyé |
+| `aimarket deploy` | Synchronise (brouillon) |
+| `aimarket deploy --submit` | Synchronise, puis publie après la vérification automatique |
 
 `validate` contrôle le manifeste, les limites du serveur, les fichiers `file:`, les images et la présence du secret. Le secret n'est jamais affiché.
 

@@ -114,11 +114,11 @@ Le code natif (exécutables, Python, DLL) n'est **pas** accepté : seul le moteu
 
 ## Construire l'app
 
-```bash
-npm run keys:signing -- --write   # une fois : clé de signature des paquets (serveur) + clé publique (app)
-npm run desktop:start             # construire et lancer en développement
-npm run desktop:dist              # installateur Windows → desktop/release et public/download
-```
+| Commande | Rôle |
+|---|---|
+| `npm run keys:signing -- --write` | Une seule fois : clé de signature des paquets (serveur) et clé publique (app) |
+| `npm run desktop:start` | Construire et lancer en développement |
+| `npm run desktop:dist` | Installateur Windows, dans `desktop/release` et `public/download` |
 
 - `desktop/` est un projet séparé (`npm install` dans ce dossier), avec Electron, node-llama-cpp et electron-builder.
 - La clé publique `PACKAGE_SIGNING_PUBLIC_KEY` est intégrée à l'app lors de sa construction. Changer la clé de signature du serveur oblige à redistribuer l'app.
